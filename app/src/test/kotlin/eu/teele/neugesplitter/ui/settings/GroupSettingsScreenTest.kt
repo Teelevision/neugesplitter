@@ -37,6 +37,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -367,6 +369,25 @@ class GroupSettingsScreenTest {
 
         awaitText("At most every 15 minutes")
         assertEquals(listOf(15.minutes), intervals)
+    }
+
+    @Test
+    fun `a shared group uploads as long after the last change as chosen on this device (SY-14)`() {
+        show {
+            groups.backends.connect(
+                trip,
+                BackendSettings("https://s3.example", "splits", "", "auto", false, "AK"),
+            )
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Upload changes"))
+        compose.onNodeWithText("5 seconds after the last one").assertExists()
+
+        open("Upload changes")
+        compose.onNodeWithText("Pull down to sync any time", substring = true).assertExists()
+        compose.onNodeWithText("15 minutes after the last one").performClick()
+
+        awaitText("15 minutes after the last one")
+        assertEquals(15.minutes, runBlocking { groups.backends.delay(trip).first() })
     }
 
     @Test

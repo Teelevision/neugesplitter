@@ -373,7 +373,18 @@
         <item quantity="one">Höchstens stündlich</item>
         <item quantity="other">Höchstens alle %d Stunden</item>
     </plurals>
-    <string name="poll_interval_note">Jede Prüfung ist eine Anfrage an den Speicher, die dessen Inhaber bezahlt. Wann geprüft wird, entscheidet Android, oft später als eingestellt. Deine eigenen Änderungen werden sofort hochgeladen.</string>
+    <string name="poll_interval_note">Jede Prüfung ist eine Anfrage an den Speicher, die dessen Inhaber bezahlt. Wann geprüft wird, entscheidet Android, oft später als eingestellt. Deine eigenen Änderungen hält das nicht auf.</string>
+    <string name="sync_delay">Änderungen hochladen</string>
+    <string name="sync_delay_now">Sofort</string>
+    <plurals name="sync_delay_seconds">
+        <item quantity="one">%d Sekunde nach der letzten</item>
+        <item quantity="other">%d Sekunden nach der letzten</item>
+    </plurals>
+    <plurals name="sync_delay_minutes">
+        <item quantity="one">%d Minute nach der letzten</item>
+        <item quantity="other">%d Minuten nach der letzten</item>
+    </plurals>
+    <string name="sync_delay_note">Jede Änderung startet die Wartezeit neu, damit zusammen gemachte Änderungen in einer Anfrage hochgeladen werden. Zum Synchronisieren jederzeit nach unten ziehen. Gilt nur auf diesem Gerät.</string>
 
     <!-- Backend setup -->
     <string name="setup_title">Speicher einrichten</string>

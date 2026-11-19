@@ -62,7 +62,9 @@ frequency, not a schedule**.
 - **TR-13** (Core): A manual sync (SY-9) MUST run immediately and MUST NOT be
   routed through the deferrable scheduler.
 - **TR-14** (Core): The batching delay (SY-14) MUST be implemented as a debounce
-  in the app, bounded and independent of the polling interval.
+  in the app, independent of the polling interval. Because a process may be
+  frozen or ended while it waits, what waits MUST also be left to deferrable
+  work that runs shortly after the delay, unless it went up meanwhile.
 - **TR-15** (Core): Sync MUST be safe to run concurrently with itself and MUST
   be interruptible at any point without corrupting local state. Deferred work
   will sometimes fire while a manual sync is running.

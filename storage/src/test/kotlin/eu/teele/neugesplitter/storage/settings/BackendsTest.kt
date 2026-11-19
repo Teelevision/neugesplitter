@@ -21,8 +21,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -56,6 +58,23 @@ class BackendsTest {
 
         assertEquals(15.minutes, interval())
         assertFailsWith<IllegalArgumentException> { backends.setInterval(GROUP, 14.minutes) }
+    }
+
+    private fun delay() = runBlocking { backends.delay(GROUP, Dispatchers.Unconfined).first() }
+
+    @Test
+    fun `a group waits five seconds for changes to stop until told otherwise, also once moved (SY-14)`() {
+        assertNull(delay())
+        backends.connect(GROUP, settings)
+        assertEquals(5.seconds, delay())
+
+        backends.setDelay(GROUP, 5.minutes)
+        backends.connect(GROUP, settings.copy(bucket = "elsewhere"))
+        assertEquals(5.minutes, delay())
+
+        backends.setDelay(GROUP, Duration.ZERO)
+        assertEquals(Duration.ZERO, delay())
+        assertFailsWith<IllegalArgumentException> { backends.setDelay(GROUP, (-1).seconds) }
     }
 
     @Test
@@ -155,5 +174,6 @@ class BackendsTest {
             migrated.backends.succeeded(GROUP, Instant.EPOCH)
             assertEquals(settings, migrated.backends.settings(GROUP))
             assertEquals(6.hours, migrated.backends.interval(GROUP, Dispatchers.Unconfined).first())
+            assertEquals(5.seconds, migrated.backends.delay(GROUP, Dispatchers.Unconfined).first())
         }
 }

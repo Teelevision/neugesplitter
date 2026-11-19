@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -14,11 +16,23 @@ import eu.teele.neugesplitter.domain.value.GroupId
 import kotlin.time.Duration
 import kotlin.time.toJavaDuration
 
-/** Each shared group's background poll, run no more often than the group asks (TR-9, SY-13). */
+/**
+ * Each shared group's background poll, run no more often than the group asks (TR-9, SY-13), and a
+ * sync of what waits to go up should the process be gone before it does.
+ */
 interface Polls {
 
     /** Polls group [id] at most every [interval], replacing whatever was scheduled for it. */
     fun schedule(id: GroupId, interval: Duration)
+
+    /**
+     * Syncs group [id] once, [after] from now, in case the process is not around to send what is
+     * waiting (SY-14); replaces the one asked for before.
+     */
+    fun pending(id: GroupId, after: Duration)
+
+    /** What [pending] asked for has been sent. */
+    fun settled(id: GroupId)
 
     fun cancel(id: GroupId)
 
@@ -43,8 +57,24 @@ class WorkPolls(private val context: Context) : Polls {
         work.enqueueUniquePeriodicWork(name(id), ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
+    override fun pending(id: GroupId, after: Duration) {
+        val request =
+            OneTimeWorkRequestBuilder<PollWorker>()
+                .setInitialDelay(after.toJavaDuration())
+                .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
+                .setInputData(workDataOf(GROUP to id.hex))
+                .addTag(TAG)
+                .build()
+        work.enqueueUniqueWork(pendingName(id), ExistingWorkPolicy.REPLACE, request)
+    }
+
+    override fun settled(id: GroupId) {
+        work.cancelUniqueWork(pendingName(id))
+    }
+
     override fun cancel(id: GroupId) {
         work.cancelUniqueWork(name(id))
+        settled(id)
     }
 
     override fun cancelAll() {
@@ -56,6 +86,8 @@ class WorkPolls(private val context: Context) : Polls {
         const val TAG = "poll"
 
         fun name(id: GroupId) = "poll-${id.hex}"
+
+        fun pendingName(id: GroupId) = "sync-${id.hex}"
     }
 }
 

@@ -99,6 +99,10 @@ class JoinScreenTest {
     private object NoPolls : Polls {
         override fun schedule(id: GroupId, interval: Duration) = Unit
 
+        override fun pending(id: GroupId, after: Duration) = Unit
+
+        override fun settled(id: GroupId) = Unit
+
         override fun cancel(id: GroupId) = Unit
 
         override fun cancelAll() = Unit

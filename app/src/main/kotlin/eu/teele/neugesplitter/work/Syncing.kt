@@ -12,6 +12,7 @@ import eu.teele.neugesplitter.format.crypto.TooLittleMemory
 import eu.teele.neugesplitter.format.crypto.WrongPassphrase
 import eu.teele.neugesplitter.storage.GroupRepository
 import eu.teele.neugesplitter.storage.settings.BackendSettings
+import eu.teele.neugesplitter.storage.settings.Backends
 import eu.teele.neugesplitter.storage.settings.Failure
 import eu.teele.neugesplitter.storage.settings.Secrets
 import eu.teele.neugesplitter.sync.GroupSync
@@ -44,10 +45,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Every shared group's sync while the app runs: a pass shortly after local changes stop, bounded
- * (TR-14, SY-14), at once when asked (TR-13), and in the background at most as often as the group
- * asks (TR-9, SY-13). How each pass ended is recorded for SY-6, and one that could not reach the
- * backend goes again after a while.
+ * Every shared group's sync while the app runs: a pass once local changes have stopped for as long
+ * as the group asks (TR-14, SY-14), at once when asked (TR-13), and in the background at most as
+ * often as the group asks (TR-9, SY-13). How each pass ended is recorded for SY-6, and one that
+ * could not reach the backend goes again after a while.
  */
 class Syncing(
     private val groups: GroupRepository,
@@ -60,8 +61,10 @@ class Syncing(
     /** The backend at a location, given its secret key. */
     private val stores: (BackendSettings, String) -> LogStore,
     private val polls: Polls,
-    private val quiet: Duration = 5.seconds,
-    private val bound: Duration = 30.seconds,
+    /** How long a group's changes have to stop before they go up. */
+    private val quiet: suspend (GroupId) -> Duration = {
+        groups.backends.delay(it).first() ?: Backends.DEFAULT_DELAY
+    },
     /** The first wait before a pass that could not reach the backend goes again; it doubles. */
     private val retry: Duration = 30.seconds,
     private val context: CoroutineContext = Dispatchers.IO,
@@ -290,7 +293,11 @@ class Syncing(
                     SupervisorJob(this@Syncing.scope.coroutineContext[Job]) +
                     context
             )
-        val debounce = Debounce(scope, quiet, bound) { pass() }
+        val debounce =
+            Debounce(scope, { quiet(id) }) {
+                pass()
+                if (groups.backends.state(id, context).first()?.waiting == 0L) polls.settled(id)
+            }
         private val lock = Mutex()
         private var sync: GroupSync? = null
         private var again: Job? = null
@@ -303,7 +310,12 @@ class Syncing(
                     .map { it?.waiting ?: 0 }
                     .distinctUntilChanged()
                     .filter { it > 0 }
-                    .collect { debounce.changed() }
+                    .collect {
+                        debounce.changed()
+                        // A process frozen or ended meanwhile would leave them to the next poll.
+                        val wait = quiet(id)
+                        if (wait.isPositive()) polls.pending(id, wait + BACKSTOP)
+                    }
             }
         }
 
@@ -384,6 +396,9 @@ class Syncing(
             }
     }
 }
+
+/** How much later than its own wait a group's changes go up from the background. */
+private val BACKSTOP = 10.seconds
 
 /** What [Syncing.newKey] made: the key, its root object and the passphrase that locks it. */
 class NewKey

@@ -11,6 +11,7 @@ import java.time.Instant
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -64,6 +65,24 @@ class Backends internal constructor(private val database: Database) {
     fun setInterval(id: GroupId, interval: Duration) {
         require(interval >= SHORTEST_INTERVAL) { "Android polls no more often than this" }
         settings.setInterval(interval.inWholeMinutes, id.hex)
+    }
+
+    /**
+     * How long group [id]'s local changes have to stop before they go up (SY-14), again whenever it
+     * changes; null while it has no backend.
+     */
+    fun delay(id: GroupId, context: CoroutineContext = Dispatchers.IO): Flow<Duration?> =
+        settings
+            .delay(id.hex)
+            .asFlow()
+            .map { it.executeAsOneOrNull()?.seconds }
+            .distinctUntilChanged()
+            .flowOn(context)
+
+    /** Has group [id] sync once its changes have stopped for [delay], or at once for none. */
+    fun setDelay(id: GroupId, delay: Duration) {
+        require(!delay.isNegative()) { "a delay is not negative" }
+        settings.setDelay(delay.inWholeSeconds, id.hex)
     }
 
     /** Whether group [id]'s sync is paused, so that nothing goes up or comes down (SY-16). */
@@ -130,6 +149,9 @@ class Backends internal constructor(private val database: Database) {
     companion object {
         /** The shortest interval Android runs periodic work at (TR-10). */
         val SHORTEST_INTERVAL: Duration = 15.minutes
+
+        /** How long a group's changes have to stop before they go up, until told otherwise. */
+        val DEFAULT_DELAY: Duration = 5.seconds
     }
 }
 

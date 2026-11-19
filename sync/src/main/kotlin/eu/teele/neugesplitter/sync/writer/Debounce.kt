@@ -1,24 +1,22 @@
 package eu.teele.neugesplitter.sync.writer
 
 import kotlin.time.Duration
-import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Runs [action] once changes have stopped for [quiet], and at the latest [bound] after the first of
- * them, so that a burst of entries goes up as one object and a steady trickle cannot hold an upload
- * back indefinitely (TR-14, SY-14). Changes made while [action] runs start the next wait.
+ * Runs [action] once changes have stopped for [quiet], so that a burst of entries goes up as one
+ * object (TR-14, SY-14). Each change starts the wait afresh, however long that holds it back, and a
+ * manual sync cuts it short. [quiet] is asked again for each wait, and none runs at once. Changes
+ * made while [action] runs start the next wait.
  *
  * [action] runs in [scope], one at a time, and is expected to handle its own failures.
  */
 class Debounce(
     scope: CoroutineScope,
-    private val quiet: Duration,
-    private val bound: Duration,
-    private val time: TimeSource = TimeSource.Monotonic,
+    private val quiet: suspend () -> Duration,
     private val action: suspend () -> Unit,
 ) {
 
@@ -26,7 +24,6 @@ class Debounce(
     private val signals = Channel<Boolean>(Channel.UNLIMITED)
 
     init {
-        require(quiet.isPositive() && quiet <= bound) { "the quiet period lies within the bound" }
         scope.launch {
             for (urgent in signals) {
                 if (!urgent) settle()
@@ -45,14 +42,14 @@ class Debounce(
         signals.trySend(true)
     }
 
-    /** Waits until changes stop, the bound passes, or a run is wanted now. */
+    /** Waits until changes stop or a run is wanted now; with no wait, takes in those queued. */
     private suspend fun settle() {
-        val start = time.markNow()
         while (true) {
-            val left = bound - start.elapsedNow()
-            if (!left.isPositive()) return
-            val urgent = withTimeoutOrNull(minOf(quiet, left)) { signals.receive() } ?: return
-            if (urgent) return
+            val wait = quiet()
+            val urgent =
+                if (wait.isPositive()) withTimeoutOrNull(wait) { signals.receive() }
+                else signals.tryReceive().getOrNull()
+            if (urgent == null || urgent) return
         }
     }
 }

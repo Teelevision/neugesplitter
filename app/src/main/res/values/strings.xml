@@ -375,7 +375,18 @@
         <item quantity="one">At most every hour</item>
         <item quantity="other">At most every %d hours</item>
     </plurals>
-    <string name="poll_interval_note">Each check is a request to the storage, which its owner pays for. Android decides when checks run, often later than this. Your own changes are uploaded straight away.</string>
+    <string name="poll_interval_note">Each check is a request to the storage, which its owner pays for. Android decides when checks run, often later than this. It does not hold back your own changes.</string>
+    <string name="sync_delay">Upload changes</string>
+    <string name="sync_delay_now">Immediately</string>
+    <plurals name="sync_delay_seconds">
+        <item quantity="one">%d second after the last one</item>
+        <item quantity="other">%d seconds after the last one</item>
+    </plurals>
+    <plurals name="sync_delay_minutes">
+        <item quantity="one">%d minute after the last one</item>
+        <item quantity="other">%d minutes after the last one</item>
+    </plurals>
+    <string name="sync_delay_note">Each change starts the wait again, so that changes made together go up in one request. Pull down to sync any time. This applies to this device only.</string>
 
     <!-- Backend setup -->
     <string name="setup_title">Set up storage</string>

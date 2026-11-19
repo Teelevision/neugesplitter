@@ -261,9 +261,15 @@ Uploads are **delayed and batched** (SY-14). Somebody adding an expense usually
 adds two or three, so the app waits a short while after the last change before
 writing, and the queue goes up as one object instead of three. One request
 instead of three, and a shorter log for everyone else's cold start. The delay is
-not a sync interval and must stay short — long enough to catch a burst of
-typing, not long enough that a user watching the sync state thinks nothing
-happened. A manual sync bypasses it entirely (SY-9).
+not a sync interval: each change starts it again, with no upper limit, so a
+steady trickle of changes is held back until it stops. It defaults to a few
+seconds — long enough to catch a burst of typing, not long enough that a user
+watching the sync state thinks nothing happened — and each installation sets it
+per group, from not at all to minutes, for those who would rather collect an
+evening's entries into one object. A manual sync bypasses it entirely (SY-9).
+Since Android freezes or ends a process in the background, the app also leaves a
+one-off background sync for a little after the delay, cancelled once the changes
+went up (TR-14).
 
 ## 9. Encryption
 

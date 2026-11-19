@@ -57,14 +57,15 @@ data class GroupSettingsState(
 private data class Looks(val emoji: Change<String?> = Change.Unchanged, val colour: Colour? = null)
 
 /**
- * Where a shared group is kept, whether it is encrypted there (PR-11), and the shortest wait
- * between its background polls (SY-13).
+ * Where a shared group is kept, whether it is encrypted there (PR-11), the shortest wait between
+ * its background polls (SY-13), and how long its changes have to stop before they go up (SY-14).
  */
 data class Shared(
     val host: String,
     val bucket: String,
     val encrypted: Boolean,
     val interval: Duration,
+    val delay: Duration,
 )
 
 /**
@@ -92,7 +93,8 @@ class GroupSettingsViewModel(
                 repository.group(group),
                 repository.backends.state(group),
                 repository.backends.interval(group),
-            ) { log, sync, interval ->
+                repository.backends.delay(group),
+            ) { log, sync, interval, delay ->
                 if (log == null) return@combine GroupSettingsState(loaded = true)
                 val shared =
                     sync?.let {
@@ -102,6 +104,7 @@ class GroupSettingsViewModel(
                                 at.bucket,
                                 repository.backends.root(group) != null,
                                 interval ?: return@let null,
+                                delay ?: return@let null,
                             )
                         }
                     }
@@ -206,6 +209,15 @@ class GroupSettingsViewModel(
     fun interval(interval: Duration) {
         if (interval == state.value.backend?.interval) return
         viewModelScope.launch(Dispatchers.IO) { setInterval(group, interval) }
+    }
+
+    /**
+     * Syncs once changes have stopped for [delay], on this device only (SY-14); changes nothing for
+     * the one the group has.
+     */
+    fun delay(delay: Duration) {
+        if (delay == state.value.backend?.delay) return
+        viewModelScope.launch(Dispatchers.IO) { repository.backends.setDelay(group, delay) }
     }
 
     /** Removes the group from this device (GR-11), then runs [then]. The screen has asked first. */

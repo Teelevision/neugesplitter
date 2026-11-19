@@ -12,7 +12,10 @@ import androidx.work.workDataOf
 import eu.teele.neugesplitter.domain.value.GroupId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.runner.RunWith
@@ -38,6 +41,25 @@ class WorkPollsTest {
             .getWorkInfosForUniqueWork("poll-${trip.hex}")
             .get()
             .single()
+
+    private fun pending() =
+        WorkManager.getInstance(context).getWorkInfosForUniqueWork("sync-${trip.hex}").get()
+
+    @Test
+    fun `what waits to go up is synced once while online, the latest ask replacing the one before, until it went up (SY-14)`() {
+        val polls = WorkPolls(context)
+        polls.pending(trip, 15.seconds)
+        polls.pending(trip, 5.minutes)
+
+        val asked = pending().single { it.state == WorkInfo.State.ENQUEUED }
+        assertEquals(NetworkType.CONNECTED, asked.constraints.requiredNetworkType)
+        polls.settled(trip)
+        assertTrue(pending().none { it.state == WorkInfo.State.ENQUEUED })
+
+        polls.pending(trip, 15.seconds)
+        polls.cancel(trip)
+        assertTrue(pending().none { it.state == WorkInfo.State.ENQUEUED })
+    }
 
     @Test
     fun `a group's poll repeats at its latest interval while online, until cancelled (TR-9, SY-13)`() {

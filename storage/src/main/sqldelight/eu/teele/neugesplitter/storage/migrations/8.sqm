@@ -1,0 +1,2 @@
+-- Version 8 waited five seconds for changes to stop before syncing them, as every group does at first.
+ALTER TABLE backend_settings ADD COLUMN delay_seconds INTEGER NOT NULL DEFAULT 5;

@@ -1,6 +1,7 @@
 -- Where each shared group's backend is and how to reach it (BE-2, BE-4): an S3-compatible location.
 -- Its secret key is kept apart, in the secrets database (TR-36, TR-37). `poll_minutes` is the
 -- shortest wait between background polls (SY-13). While `paused`, nothing is synced (SY-16).
+-- `delay_seconds` is how long changes have to stop before they go up (SY-14).
 CREATE TABLE IF NOT EXISTS backend_settings (
     group_id TEXT NOT NULL PRIMARY KEY,
     endpoint TEXT NOT NULL,
@@ -10,10 +11,11 @@ CREATE TABLE IF NOT EXISTS backend_settings (
     path_style INTEGER NOT NULL,
     access_key TEXT NOT NULL,
     poll_minutes INTEGER NOT NULL DEFAULT 360,
-    paused INTEGER NOT NULL DEFAULT 0
+    paused INTEGER NOT NULL DEFAULT 0,
+    delay_seconds INTEGER NOT NULL DEFAULT 5
 );
 
--- Moving a group keeps how often it polls.
+-- Moving a group keeps how often it polls and how long it waits.
 connect:
 INSERT INTO backend_settings (
     group_id, endpoint, bucket, prefix, region, path_style, access_key
@@ -36,6 +38,16 @@ WHERE group_id = ?;
 setInterval:
 UPDATE backend_settings
 SET poll_minutes = ?
+WHERE group_id = ?;
+
+delay:
+SELECT delay_seconds
+FROM backend_settings
+WHERE group_id = ?;
+
+setDelay:
+UPDATE backend_settings
+SET delay_seconds = ?
 WHERE group_id = ?;
 
 paused:

@@ -155,10 +155,10 @@ TR-30) follow.
 
 TR-48's suite against a real S3 in a container starts here, covering the
 conditional write, a losing conditional write, and an interrupted write resolved
-by batch id. Then `:sync`'s writer: batching, the bounded debounce (TR-14),
-picking the next number, and the `412` recovery that fetches the winner, applies
-it, rebuilds the object so its chain link points at the new predecessor, keeps
-the batch id and retries (TR-26c).
+by batch id. Then `:sync`'s writer: batching, the debounce (TR-14), picking the
+next number, and the `412` recovery that fetches the winner, applies it,
+rebuilds the object so its chain link points at the new predecessor, keeps the
+batch id and retries (TR-26c).
 
 The backend setup screens come with the code they describe, in wizard order:
 Speicherort, Test, Inhalt, Verschlüsselung, Passphrase, Bestätigung — including

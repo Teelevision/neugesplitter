@@ -86,7 +86,7 @@ neugesplitter/
 │   ├── Sealing.kt    plain or encrypted: what is stored, the chain link, verification
 │   ├── Keyring.kt    the group keys unlocked this session, each unlocked once
 │   ├── GroupSync.kt  one group's passes, one at a time, and publishing its root object
-│   ├── writer/       batching, the bounded debounce, conditional write, batch-id recovery
+│   ├── writer/       batching, the debounce, conditional write, batch-id recovery
 │   ├── reader/       listing, truncation detection, verify-then-apply
 │   ├── restore/      explicit restore from retained bytes (Later, SY-11)
 │   └── probe/        backend acceptance check, and what a location already holds
@@ -122,7 +122,7 @@ module _is_ the layer.
 | Detecting truncation, halting                 | `:sync`                     | TR-40                |
 | SigV4, addressing style, mapping `412`        | `:backend-s3`               | TR-28, TR-30         |
 | Polling schedule                              | `:app/work`                 | TR-9                 |
-| Batching delay, a bounded debounce            | `:sync`                     | TR-14                |
+| Batching delay, a debounce                    | `:sync`                     | TR-14                |
 | Locale formatting, the calculator's UI        | `:app/ui`                   | TR-34, TR-35         |
 
 The calculator is a split: evaluation is `:domain` arithmetic in 10⁻⁸ units, the
@@ -137,13 +137,13 @@ projection is updated from it in the same transaction, so the screen is correct
 before any network exists (TR-6, TR-7, TR-17b). Unsynced local events carry only
 local ordering and sync state; they are not yet committed to backend object
 numbers and may still be batched or reordered when sync eventually runs. Later,
-a bounded debounce closes the batch (TR-14); `:format` serialises those pending
-events into one backend object, chains and encrypts it; `:sync` asks for a
-conditional write at the next number. Once the write is confirmed, the exact
-object bytes are retained and linked back to the events they carried. A `412`
-means someone else took that number: fetch the winner, apply it, restate any
-waiting update it has made inapplicable, rebuild the object so its chain link
-points at the new predecessor, keep the batch id, and try again (TR-26c).
+a debounce closes the batch (TR-14); `:format` serialises those pending events
+into one backend object, chains and encrypts it; `:sync` asks for a conditional
+write at the next number. Once the write is confirmed, the exact object bytes
+are retained and linked back to the events they carried. A `412` means someone
+else took that number: fetch the winner, apply it, restate any waiting update it
+has made inapplicable, rebuild the object so its chain link points at the new
+predecessor, keep the batch id, and try again (TR-26c).
 
 **A sync pass.** List from one number below the highest object held, and require
 that object to still be there — a backend that comes back shorter halts the
@@ -178,17 +178,17 @@ at the next start, so every group on the device has somebody to act as (BE-6).
 
 ## 5. Local storage
 
-| Table              | Derived? | Notes                                                                         |
-| ------------------ | -------- | ----------------------------------------------------------------------------- |
-| `event_row`        | no       | group, local order, canonical event JSON text, sync state, object link        |
-| `log_object`       | no       | group, number, batch id (none for a root object), exact bytes                 |
-| `acting_as`        | no       | which member this installation writes into `by` (ID-3, format-spec 4.2)       |
-| `backend_settings` | no       | endpoint, bucket, prefix, region, addressing style, access key, poll interval |
-| `sync_state`       | no       | last successful sync, halt state and its reason, the last failure             |
-| `unseen`           | no       | the received events not seen yet on this installation (HI-5, HI-8)            |
-| `dismissal`        | no       | the entries whose tidy-up proposal the user declined on this device (TI-4)    |
-| `projection_state` | no       | the projection version the derived tables were built by (TR-18b)              |
-| everything else    | yes      | `group_row`, `member`, `entry`, `side`, `occurrence`, `balance`               |
+| Table              | Derived? | Notes                                                                       |
+| ------------------ | -------- | --------------------------------------------------------------------------- |
+| `event_row`        | no       | group, local order, canonical event JSON text, sync state, object link      |
+| `log_object`       | no       | group, number, batch id (none for a root object), exact bytes               |
+| `acting_as`        | no       | which member this installation writes into `by` (ID-3, format-spec 4.2)     |
+| `backend_settings` | no       | endpoint, bucket, prefix, region, addressing style, access key, sync timing |
+| `sync_state`       | no       | last successful sync, halt state and its reason, the last failure           |
+| `unseen`           | no       | the received events not seen yet on this installation (HI-5, HI-8)          |
+| `dismissal`        | no       | the entries whose tidy-up proposal the user declined on this device (TI-4)  |
+| `projection_state` | no       | the projection version the derived tables were built by (TR-18b)            |
+| everything else    | yes      | `group_row`, `member`, `entry`, `side`, `occurrence`, `balance`             |
 
 `group_row` is named so only because `GROUP` is an SQL keyword. Occurrences sit
 in `entry` like any other entry, and `occurrence` says which series and due date

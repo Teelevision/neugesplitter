@@ -113,17 +113,30 @@ class SyncingTest {
     /** What is scheduled, by group. */
     private class FakePolls : Polls {
         val scheduled = ConcurrentHashMap<GroupId, Duration>()
+        val pending = ConcurrentHashMap<GroupId, Duration>()
+        val asked = ConcurrentHashMap<GroupId, Duration>()
 
         override fun schedule(id: GroupId, interval: Duration) {
             scheduled[id] = interval
         }
 
+        override fun pending(id: GroupId, after: Duration) {
+            pending[id] = after
+            asked[id] = after
+        }
+
+        override fun settled(id: GroupId) {
+            pending.remove(id)
+        }
+
         override fun cancel(id: GroupId) {
             scheduled.remove(id)
+            pending.remove(id)
         }
 
         override fun cancelAll() {
             scheduled.clear()
+            pending.clear()
         }
     }
 
@@ -140,8 +153,7 @@ class SyncingTest {
             { at },
             { _, _ -> store },
             polls,
-            quiet = 20.milliseconds,
-            bound = 100.milliseconds,
+            quiet = { 20.milliseconds },
             retry = 50.milliseconds,
         )
 
@@ -194,6 +206,20 @@ class SyncingTest {
         assertEquals(1, LogObject.read(bucket.at(1)!!).events.size)
         assertEquals(settings, groups.backends.settings(trip))
         assertEquals("secret", secrets.secretKey(trip))
+    }
+
+    @Test
+    fun `what waits to go up is left to the background too, until it went up (SY-14)`() {
+        created()
+        val syncing = syncing()
+        runBlocking { syncing.connect(trip, settings, "secret") }
+        settled { it.waiting == 0L && it.succeeded == at }
+        polls.asked.clear()
+
+        appended()
+        settled { it.waiting == 0L }
+        runBlocking { withTimeout(5.seconds) { while (polls.pending.isNotEmpty()) delay(10) } }
+        assertEquals(20.milliseconds + 10.seconds, polls.asked[trip])
     }
 
     @Test

@@ -54,15 +54,20 @@ import eu.teele.neugesplitter.ui.sync.GroupTitle
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 private enum class Dialog {
     PARTICIPANTS,
     INTERVAL,
+    DELAY,
     DELETE,
 }
 
 /** What a group may poll at most every (SY-13); the shortest is Android's own (TR-10). */
 private val INTERVALS = listOf(15.minutes, 1.hours, 6.hours, 24.hours)
+
+/** How long a group's changes may have to stop before they go up (SY-14). */
+private val DELAYS = listOf(Duration.ZERO, 5.seconds, 30.seconds, 1.minutes, 5.minutes, 15.minutes)
 
 /** A row edited in place of itself. */
 private enum class Field {
@@ -228,6 +233,13 @@ fun GroupSettingsScreen(
                         onClick = { dialog = Dialog.INTERVAL },
                     )
                 }
+                item(key = "delay") {
+                    SettingRow(
+                        stringResource(R.string.sync_delay),
+                        afterTheLast(backend.delay),
+                        onClick = { dialog = Dialog.DELAY },
+                    )
+                }
             }
             item(key = "export") {
                 SettingRow(
@@ -273,6 +285,20 @@ fun GroupSettingsScreen(
                     note = stringResource(R.string.poll_interval_note),
                 )
             }
+        Dialog.DELAY ->
+            state.backend?.let { backend ->
+                ChoiceDialog(
+                    R.string.sync_delay,
+                    DELAYS.map { it to afterTheLast(it) },
+                    backend.delay,
+                    onChoose = {
+                        viewModel.delay(it)
+                        close()
+                    },
+                    onCancel = close,
+                    note = stringResource(R.string.sync_delay_note),
+                )
+            }
         Dialog.DELETE ->
             AlertDialog(
                 onDismissRequest = close,
@@ -314,6 +340,17 @@ private fun atMostEvery(interval: Duration): String {
     if (interval == hours.hours) return pluralStringResource(R.plurals.poll_hours, hours, hours)
     val minutes = interval.inWholeMinutes.toInt()
     return pluralStringResource(R.plurals.poll_minutes, minutes, minutes)
+}
+
+/** How long changes wait after the last one before they go up (SY-14). */
+@Composable
+private fun afterTheLast(delay: Duration): String {
+    if (delay == Duration.ZERO) return stringResource(R.string.sync_delay_now)
+    val minutes = delay.inWholeMinutes.toInt()
+    if (delay == minutes.minutes)
+        return pluralStringResource(R.plurals.sync_delay_minutes, minutes, minutes)
+    val seconds = delay.inWholeSeconds.toInt()
+    return pluralStringResource(R.plurals.sync_delay_seconds, seconds, seconds)
 }
 
 /** A label and its value; a row with no [onClick] only informs. */

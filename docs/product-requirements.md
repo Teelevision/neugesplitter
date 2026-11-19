@@ -452,8 +452,10 @@ over as a QR code (BE-18).
   MUST present it that way, MUST explain that polling costs requests the users
   pay for, and MUST default to something economical rather than eager.
 - **SY-14** (Core): Local changes MUST NOT be uploaded one at a time as they are
-  made. The app MUST wait a short, bounded time after the last change so that
-  several entries made in one sitting are uploaded together. A manual sync
+  made. The app MUST wait after the last change so that several entries made in
+  one sitting are uploaded together. How long it waits MUST be configurable per
+  group on each installation, from not at all up to minutes, with a short
+  default; each change starts the wait again, with no upper limit. A manual sync
   (SY-9) MUST bypass the wait.
 - **SY-15** (Core): If a backend has lost something an installation already
   holds, the app MUST stop syncing that group and MUST say so plainly. The group

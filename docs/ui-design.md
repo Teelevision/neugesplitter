@@ -389,15 +389,20 @@ Plain list, grouped:
   Deleted categories are hidden by default and can be shown or hidden with the
   visibility action in the top bar.
 - **Backend**: current backend summary, **invite with a QR code** (BE-18), sync
-  interval (SY-13), edit or configure (BE-2, BE-15), and the encryption state
-  (PR-11). A local group shows one row saying that it is lost with the device,
-  which starts backend setup.
+  interval (SY-13), upload delay (SY-14), edit or configure (BE-2, BE-15), and
+  the encryption state (PR-11). A local group shows one row saying that it is
+  lost with the device, which starts backend setup.
 - **Export**: the group to a file (DA-3, section 3)
 - **Danger**: leave group (GR-12, later, warning when unsettled), delete group
   from this device (GR-11, confirmation)
 
 The interval control states what it is: the shortest wait between polls, not a
 promise, and that polling costs requests the users pay for (SY-13, TR-10).
+
+The upload delay ("Upload changes") offers immediately, 5 seconds (the default),
+30 seconds, 1, 5 and 15 minutes after the last change. Its note says that each
+change starts the wait again, that pulling down syncs at any time, and that the
+setting applies to this device only (SY-14).
 
 ### Statistics
 
