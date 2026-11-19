@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.teele.neugesplitter.R
 import eu.teele.neugesplitter.domain.entry.Entry
+import eu.teele.neugesplitter.domain.entry.Kind
 import eu.teele.neugesplitter.domain.value.CategoryId
 import eu.teele.neugesplitter.domain.value.EntryId
 import eu.teele.neugesplitter.domain.value.MemberId
@@ -360,7 +361,7 @@ private fun CategoryCard(
     val choice = state.choice(batch)
     val known = state.categories.associateBy { it.id }
     OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        val likely = known[batch.suggested.first()].takeIf { batch.set }
+        val likely = if (batch.set) known[batch.suggested.first()] else null
         BatchHeading(
             likely?.let { stringResource(R.string.tidy_set, "${it.emoji} ${categoryName(it)}") }
                 ?: batch.entries.first().description,
@@ -386,7 +387,8 @@ private fun CategoryCard(
                 mediumDate(entry.date, locale) +
                     " · " +
                     stringResource(
-                        R.string.entry_paid_by,
+                        if (entry.kind == Kind.INCOME) R.string.entry_received_by
+                        else R.string.entry_paid_by,
                         names(entry.payers.members, state, locale),
                     )
             TidyRow(

@@ -1,6 +1,7 @@
 package eu.teele.neugesplitter.ui.tidy
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import eu.teele.neugesplitter.domain.category.BuiltInCategory
@@ -77,7 +79,13 @@ class TidyScreenTest {
 
     private fun entry(id: EntryId) = groups.load(trip)!!.entries.getValue(id)
 
-    private fun show(shared: Boolean = false, more: List<Entry> = emptyList()) {
+    private fun show(
+        shared: Boolean = false,
+        more: List<Entry> = emptyList(),
+        rank: (String) -> List<BuiltInCategory> = {
+            listOf(BuiltInCategory.DINING_AND_CAFES, BuiltInCategory.GROCERIES)
+        },
+    ) {
         groups.create(
             Group.create(trip, "Trip", null, null, null, listOf(anna, ben), at, ::eventId),
             today,
@@ -103,7 +111,7 @@ class TidyScreenTest {
                 { id(0x300 + identifiers++) },
                 { today },
                 { at },
-                rank = { listOf(BuiltInCategory.DINING_AND_CAFES, BuiltInCategory.GROCERIES) },
+                rank = rank,
                 guess = {
                     when {
                         "Pizza" in it -> BuiltInCategory.DINING_AND_CAFES
@@ -241,6 +249,19 @@ class TidyScreenTest {
         compose.waitUntil(5_000) { singles.drop(2).all { entry(it.id).categoryId == dining } }
         assertNull(entry(singles[0].id).categoryId)
         assertNull(entry(singles[1].id).categoryId)
+    }
+
+    @Test
+    fun `an entry nothing is suggested for is listed, and an income says who received it (TI-3)`() {
+        val refund =
+            expense(EntryId.parse(id(42)), "Erstattung", "2026-09-06", ben).copy(kind = Kind.INCOME)
+        show(more = listOf(refund)) {
+            if (it == "Erstattung") emptyList() else listOf(BuiltInCategory.GROCERIES)
+        }
+
+        compose.onNodeWithText("Categories (5)").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Erstattung"))
+        compose.onNodeWithText("Sep 6, 2026 · Received by Ben").assertExists()
     }
 
     @Test
