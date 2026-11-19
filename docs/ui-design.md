@@ -442,6 +442,13 @@ and their long-press menu works, as on the Overview, and back returns to the
 chart. The node that balances one side of the flow chart counts no entries and
 opens nothing.
 
+Under average spending, the total and a table of categories follow the bar
+tapped: with none, they are per week, month or year, counted back from today;
+with one, they are that weekday, day or month. The total gives the average, the
+lowest and the highest; each category its average, its highest and how often
+anything was spent on it, largest average first. Treemap emojis sit on a disc in
+the surface colour, so that they read on any tile.
+
 Where the user acts as a member, a **Group / My share** toggle switches the
 spending charts to the user's share as a beneficiary. Colours are Okabe and
 Ito's seven, which colour-blind eyes tell apart, in a fixed order: a member

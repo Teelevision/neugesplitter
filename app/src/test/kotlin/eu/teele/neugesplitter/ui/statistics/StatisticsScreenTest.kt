@@ -208,6 +208,15 @@ class StatisticsScreenTest {
     }
 
     @Test
+    fun `average spending lists the categories per month under the total (BA-13)`() {
+        showChart(Chart.AVERAGES)
+        awaitText(text(R.string.average_per_month))
+
+        compose.onNodeWithText(text(R.string.average_often)).assertExists()
+        compose.onNodeWithText(text(R.string.category_none)).assertExists()
+    }
+
+    @Test
     fun `balance chart renders member name chips`() {
         showChart(Chart.BALANCE)
 

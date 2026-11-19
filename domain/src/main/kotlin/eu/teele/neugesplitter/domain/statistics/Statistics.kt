@@ -52,7 +52,15 @@ enum class Measure {
 enum class Cycle {
     WEEK,
     MONTH,
-    YEAR,
+    YEAR;
+
+    /** [date] moved [count] whole cycles back. */
+    internal fun back(date: LocalDate, count: Long): LocalDate =
+        when (this) {
+            WEEK -> date.minusWeeks(count)
+            MONTH -> date.minusMonths(count)
+            YEAR -> date.minusYears(count)
+        }
 }
 
 /** A period beginning on [start], and what it ends with or adds up to. */
@@ -77,6 +85,35 @@ data class Position(
     val max: Amount,
     val samples: Int,
 )
+
+/**
+ * What was spent in each of [samples] stretches of time: on average, the least and the most, and in
+ * how many of them anything at all.
+ */
+data class Sampled(
+    val mean: Amount,
+    val min: Amount,
+    val max: Amount,
+    val spent: Int,
+    val samples: Int,
+) {
+    internal companion object {
+        fun of(values: List<Amount>) =
+            Sampled(
+                Amount.ofUnits(Amount.sum(values).units / values.size),
+                values.min(),
+                values.max(),
+                values.count { it.isPositive },
+                values.size,
+            )
+    }
+}
+
+/**
+ * All spending sampled alike, and each category's that comes to more than nothing on average,
+ * largest first; null stands for no category.
+ */
+data class CategoryAverages(val total: Sampled, val categories: List<Pair<CategoryId?, Sampled>>)
 
 /**
  * What a group's charts show, as of [today] (BA-8).
@@ -244,6 +281,69 @@ class Statistics(val group: Group, today: EntryDate) {
                 values.size,
             )
         }
+    }
+
+    /**
+     * What was spent at [position] of [cycle] over the same years as [averages], in all and per
+     * category, each date or month of it a sample, nothing spent counting too. With no position,
+     * the samples are whole weeks, months or years, counted back from today and starting no earlier
+     * than the first entry, so that none is under way. Null if there is no sample.
+     */
+    fun categoryAverages(
+        cycle: Cycle,
+        years: Int,
+        perspective: Perspective,
+        firstDay: DayOfWeek,
+        position: Int?,
+    ): CategoryAverages? {
+        require(years > 0) { "averages are over at least one year" }
+        val first = first ?: return null
+        val start = maxOf(first, today.minusYears(years.toLong()).plusDays(1))
+        val windows =
+            if (position == null) {
+                generateSequence(0L) { it + 1 }
+                    .map { back ->
+                        val until = cycle.back(today, back)
+                        cycle.back(today, back + 1).plusDays(1)..until
+                    }
+                    .takeWhile { it.start >= start }
+                    .toList()
+            } else if (cycle == Cycle.YEAR) {
+                generateSequence(YearMonth.from(start).withMonth(position)) { it.plusYears(1) }
+                    .map { maxOf(it.atDay(1), start)..minOf(it.atEndOfMonth(), today) }
+                    .dropWhile { it.endInclusive < start }
+                    .takeWhile { it.start <= today }
+                    .toList()
+            } else {
+                start
+                    .datesUntil(today.plusDays(1))
+                    .filter {
+                        position ==
+                            if (cycle == Cycle.WEEK) (it.dayOfWeek.value - firstDay.value + 7) % 7
+                            else it.dayOfMonth
+                    }
+                    .map { it..it }
+                    .toList()
+            }
+        if (windows.isEmpty()) return null
+        val totals = Array(windows.size) { Amount.ZERO }
+        val parts = LinkedHashMap<CategoryId?, Array<Amount>>()
+        for (entry in between(windows.minOf { it.start }, today)) {
+            val date = entry.date.value
+            val window = windows.indexOfFirst { date in it }
+            if (window < 0) continue
+            val spent = spent(entry, perspective) ?: continue
+            totals[window] += spent
+            val sums = parts.getOrPut(entry.categoryId) { Array(windows.size) { Amount.ZERO } }
+            sums[window] += spent
+        }
+        return CategoryAverages(
+            Sampled.of(totals.toList()),
+            parts
+                .map { (category, sums) -> category to Sampled.of(sums.toList()) }
+                .filter { it.second.mean.isPositive }
+                .sortedByDescending { it.second.mean.units },
+        )
     }
 
     /**

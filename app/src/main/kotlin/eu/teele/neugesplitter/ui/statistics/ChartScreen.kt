@@ -557,12 +557,36 @@ private fun AveragesDetail(statistics: Statistics, me: MemberId?, taps: Int) {
         label = { Text(stringResource(R.string.average_interval)) },
     )
     val position = positions.firstOrNull { it.index == selected }
+    val breakdown =
+        remember(statistics, cycle, years, perspective, firstDay, position?.index) {
+            statistics.categoryAverages(cycle, years, perspective, firstDay, position?.index)
+        }
     if (position == null) {
         Text(
             stringResource(R.string.averages_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (breakdown != null) {
+            Text(
+                stringResource(
+                    when (cycle) {
+                        Cycle.WEEK -> R.string.average_per_week
+                        Cycle.MONTH -> R.string.average_per_month
+                        Cycle.YEAR -> R.string.average_per_year
+                    }
+                ),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+                stringResource(
+                    R.string.average_readout,
+                    signed(breakdown.total.mean, group.scale, locale),
+                    signed(breakdown.total.min, group.scale, locale),
+                    signed(breakdown.total.max, group.scale, locale),
+                )
+            )
+        }
     } else {
         Text(
             when (cycle) {
@@ -585,6 +609,7 @@ private fun AveragesDetail(statistics: Statistics, me: MemberId?, taps: Int) {
             )
         )
     }
+    breakdown?.let { AverageTable(group, it.categories, Modifier.padding(top = 8.dp)) }
 }
 
 @Composable

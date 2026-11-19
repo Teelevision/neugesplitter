@@ -17,17 +17,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.teele.neugesplitter.R
 import eu.teele.neugesplitter.domain.group.Group
+import eu.teele.neugesplitter.domain.statistics.Sampled
 import eu.teele.neugesplitter.domain.value.Amount
 import eu.teele.neugesplitter.domain.value.CategoryId
 import eu.teele.neugesplitter.domain.value.MemberId
+import java.text.NumberFormat
 
 /**
  * A coloured dot, a label and a value at the end, as under a chart; [onClick] lists its entries.
@@ -105,6 +110,65 @@ internal fun RankedBars(
         }
     }
 }
+
+/** The categories under the averages: each one's average, its highest, and how often (BA-13). */
+@Composable
+internal fun AverageTable(
+    group: Group,
+    rows: List<Pair<CategoryId?, Sampled>>,
+    modifier: Modifier = Modifier,
+) {
+    if (rows.isEmpty()) return
+    val amounts = group.amounts()
+    val locale = locale()
+    val percent = remember(locale) { NumberFormat.getPercentInstance(locale) }
+    val number = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row {
+            Spacer(Modifier.weight(1f))
+            for ((label, width) in
+                listOf(
+                    R.string.average_mean to AMOUNT,
+                    R.string.average_highest to AMOUNT,
+                    R.string.average_often to SHARE,
+                )) {
+                Text(
+                    stringResource(label),
+                    Modifier.width(width),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                )
+            }
+        }
+        for ((category, sampled) in rows) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    group.emoji(category),
+                    Modifier.width(36.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    group.label(category),
+                    Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                for ((value, width) in
+                    listOf(
+                        amounts(sampled.mean) to AMOUNT,
+                        amounts(sampled.max) to AMOUNT,
+                        percent.format(sampled.spent.toDouble() / sampled.samples) to SHARE,
+                    )) {
+                    Text(value, Modifier.width(width), style = number, textAlign = TextAlign.End)
+                }
+            }
+        }
+    }
+}
+
+private val AMOUNT = 80.dp
+private val SHARE = 56.dp
 
 /**
  * Who spent how much on what: the categories as rows, largest first and no more than [rows], and

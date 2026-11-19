@@ -394,7 +394,11 @@ over as a QR code (BE-18).
 - **BA-13** (Core): The app MUST show average spending per weekday, day of the
   month or month of the year over a chosen number of years, with the lowest and
   highest values seen. A day of the month is averaged only over months that have
-  it, and the years start no earlier than the first entry.
+  it, and the years start no earlier than the first entry. Under it, the app
+  MUST list per category the average, the highest and how often anything was
+  spent: for a chosen position over that position's days or months, otherwise
+  over whole weeks, months or years counted back from today, with the total of
+  all categories above sampled alike.
 - **BA-14** (Core): The app MUST show income and expenses per category for a
   period as a flow chart: income on the left, expenses on the right, each
   largest first, and what one side lacks to match the other as an unlabelled

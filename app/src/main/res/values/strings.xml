@@ -802,6 +802,12 @@
     <string name="average_readout">Average %1$s · lowest %2$s · highest %3$s</string>
     <string name="average_interval">Lowest to highest</string>
     <string name="averages_hint">Tap a bar to see its values.</string>
+    <string name="average_per_week">Per week</string>
+    <string name="average_per_month">Per month</string>
+    <string name="average_per_year">Per year</string>
+    <string name="average_mean">Average</string>
+    <string name="average_highest">Highest</string>
+    <string name="average_often">How often</string>
     <string name="flows_summary">Income %1$s · expenses %2$s</string>
     <string name="flows_deficit">Spent beyond income</string>
     <string name="flows_surplus">Left over</string>

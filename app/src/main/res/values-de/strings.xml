@@ -795,6 +795,12 @@
     <string name="average_readout">Durchschnitt %1$s · niedrigster %2$s · höchster %3$s</string>
     <string name="average_interval">Niedrigster bis höchster</string>
     <string name="averages_hint">Tippe auf einen Balken, um seine Werte zu sehen.</string>
+    <string name="average_per_week">Pro Woche</string>
+    <string name="average_per_month">Pro Monat</string>
+    <string name="average_per_year">Pro Jahr</string>
+    <string name="average_mean">Schnitt</string>
+    <string name="average_highest">Höchster</string>
+    <string name="average_often">Wie oft</string>
     <string name="flows_summary">Einnahmen %1$s · Ausgaben %2$s</string>
     <string name="flows_deficit">Mehr ausgegeben als eingenommen</string>
     <string name="flows_surplus">Übrig</string>

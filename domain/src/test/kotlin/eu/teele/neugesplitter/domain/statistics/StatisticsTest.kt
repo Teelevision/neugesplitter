@@ -388,6 +388,72 @@ class StatisticsTest {
     }
 
     @Test
+    fun `a chosen day's categories are sampled like its average, largest first, without those that net nothing (BA-13)`() {
+        val utilities = BuiltInCategory.UTILITIES.id
+        val log =
+            people()
+                .record(entry(1, 1, "2025-01-01"))
+                .record(entry(2, 30, "2026-01-20", category = groceries))
+                .record(entry(3, 10, "2026-05-20", category = housing))
+                .record(entry(4, 20, "2026-08-20", category = groceries))
+                .record(entry(5, 5, "2026-03-20", kind = Kind.INCOME, category = utilities))
+        val stats = statistics(log)
+        val averages =
+            stats.categoryAverages(Cycle.MONTH, 1, Perspective.Everyone, DayOfWeek.MONDAY, 20)!!
+        val position =
+            stats.averages(Cycle.MONTH, 1, Perspective.Everyone, DayOfWeek.MONDAY).single {
+                it.index == 20
+            }
+
+        assertEquals(
+            Sampled(position.mean, position.min, position.max, 3, position.samples),
+            averages.total,
+        )
+        assertEquals(12, averages.total.samples)
+        assertEquals(cents(-5), averages.total.min)
+        assertEquals(listOf(groceries, housing), averages.categories.map { it.first })
+        assertEquals(
+            Sampled(Amount.ofUnits(cents(50).units / 12), Amount.ZERO, cents(30), 2, 12),
+            averages.categories[0].second,
+        )
+    }
+
+    @Test
+    fun `with no day chosen, whole months are sampled back from today, none before the first entry (BA-13)`() {
+        val log =
+            people()
+                .record(entry(1, 10, "2026-05-01", category = groceries))
+                .record(entry(2, 20, "2026-05-20", category = groceries))
+                .record(entry(3, 40, "2026-07-16", category = groceries))
+                .record(entry(4, 7, "2026-08-16", category = groceries))
+        val averages =
+            statistics(log, date("2026-08-15"))
+                .categoryAverages(Cycle.MONTH, 1, Perspective.Everyone, DayOfWeek.MONDAY, null)!!
+
+        assertEquals(Sampled(cents(20), Amount.ZERO, cents(40), 2, 3), averages.total)
+        assertEquals(listOf(groceries to averages.total), averages.categories)
+    }
+
+    @Test
+    fun `a chosen month is sampled once a year, and nothing is sampled without entries (BA-13)`() {
+        val log =
+            people()
+                .record(entry(1, 100, "2024-08-31", category = housing))
+                .record(entry(2, 10, "2024-09-05", category = groceries))
+                .record(entry(3, 30, "2025-09-10", category = groceries))
+        val averages =
+            statistics(log)
+                .categoryAverages(Cycle.YEAR, 2, Perspective.Everyone, DayOfWeek.MONDAY, 9)!!
+
+        assertEquals(Sampled(cents(20), cents(10), cents(30), 2, 2), averages.total)
+        assertEquals(listOf(groceries), averages.categories.map { it.first })
+        assertNull(
+            statistics(people())
+                .categoryAverages(Cycle.YEAR, 2, Perspective.Everyone, DayOfWeek.MONDAY, null)
+        )
+    }
+
+    @Test
     fun `flows use the income and expense category totals (BA-14)`() {
         val log =
             people()
