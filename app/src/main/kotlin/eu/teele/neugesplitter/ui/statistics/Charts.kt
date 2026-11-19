@@ -292,11 +292,15 @@ fun SpendingChart(
     }
 }
 
-/** Tiles in proportion to their values, each labelled with its emoji where it fits (BA-11). */
+/**
+ * Tiles in proportion to their values, each labelled with its emoji where it fits (BA-11), on a
+ * disc of the surface colour, since an emoji can be any colour and the tile's could hide it.
+ */
 @Composable
 fun Treemap(tiles: List<Tile>, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.titleMedium
+    val disc = MaterialTheme.colorScheme.surface
     Canvas(modifier) {
         val rects = squarify(tiles.map { it.value }, Rect(Offset.Zero, size))
         val inset = 1.dp.toPx()
@@ -308,10 +312,9 @@ fun Treemap(tiles: List<Tile>, modifier: Modifier = Modifier) {
                 Size(rect.width - 2 * inset, rect.height - 2 * inset),
             )
             val text = measurer.measure(tile.label, style)
-            if (
-                text.size.width + 4 * inset <= rect.width &&
-                    text.size.height + 2 * inset <= rect.height
-            ) {
+            val radius = max(text.size.width, text.size.height) / 2f + 2 * inset
+            if (2 * radius + 4 * inset <= min(rect.width, rect.height)) {
+                drawCircle(disc, radius, rect.center)
                 drawText(
                     text,
                     topLeft =
