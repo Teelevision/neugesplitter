@@ -310,8 +310,9 @@ What a background poll receives from others is also told as a **notification**
 the history, and up to five such lines expanded, the rest counted. Each change
 is told about once, nothing is told while the app is on screen, and bringing the
 app on screen takes every notification back. Tapping one opens the group on
-Activity. The app asks for the permission once, the first time a shared group is
-opened.
+Activity; its **Mark all as read** marks what it told about as seen and takes it
+back, leaving anything received since unseen (HI-7). The app asks for the
+permission once, the first time a shared group is opened.
 
 ### To-dos
 

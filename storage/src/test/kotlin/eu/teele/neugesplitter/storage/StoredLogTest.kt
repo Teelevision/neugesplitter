@@ -163,7 +163,7 @@ class StoredLogTest {
     }
 
     @Test
-    fun `what is received is unseen until its line, its entry or all of it is seen (HI-5, HI-6, HI-7)`():
+    fun `what is received is unseen until its line, its entry, up to it or all of it is seen (HI-5, HI-6, HI-7)`():
         Unit = runBlocking {
         synced()
         groups.append(GROUP, listOf(forty), TODAY)
@@ -185,8 +185,11 @@ class StoredLogTest {
         assertEquals(false, groups.list({ TODAY }).first().single().unseen)
 
         val described = update(5, BEN, EntryChanges(description = Change.To("Dinner")))
-        log.received(listOf(fetched(3, objectOf(11, described))))
-        assertEquals(setOf(received + 2), groups.unseen(GROUP).first())
+        val renamedBack = Event.MemberRenamed(event(4), BEN, AT, BEN, "Ben")
+        log.received(listOf(fetched(3, objectOf(11, described, renamedBack))))
+        assertEquals(setOf(received + 2, received + 3), groups.unseen(GROUP).first())
+        groups.seenUntil(GROUP, received + 2)
+        assertEquals(setOf(received + 3), groups.unseen(GROUP).first())
         groups.seenAll(GROUP)
         assertEquals(emptySet(), groups.unseen(GROUP).first())
     }

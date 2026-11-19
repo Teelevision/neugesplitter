@@ -190,6 +190,11 @@ class GroupRepository(private val driver: SqlDriver) {
         database.unseenQueries.forget(id.hex)
     }
 
+    /** Marks the changes to group [id] up to [position] in its log as seen (HI-7). */
+    fun seenUntil(id: GroupId, position: Int) {
+        database.unseenQueries.seenUntil(id.hex, position.toLong())
+    }
+
     /**
      * The entries of group [id] whose [proposal] the user declined (TI-4), again on every change.
      */

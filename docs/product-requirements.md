@@ -251,7 +251,8 @@ over as a QR code (BE-18).
 - **HI-6** (Core): Opening an entry or its history MUST clear the highlight for
   that entry.
 - **HI-7** (Core): The user MUST be able to mark all outstanding changes in a
-  group as seen with a single action ("mark all as read").
+  group as seen with a single action ("mark all as read"), in the app and on a
+  notification about the group.
 - **HI-8** (Core): The seen/unseen state is local to an installation. Marking
   changes as seen on one installation MUST NOT affect other installations.
 - **HI-9** (Optional): A member MUST be able to restore a deleted entry or

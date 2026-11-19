@@ -23,6 +23,7 @@ import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -139,6 +140,24 @@ class NotificationsTest {
         groups.seenAll(trip)
         received()
         assertTrue(posted.isEmpty())
+    }
+
+    @Test
+    fun `a notification marks what it told about as read and takes itself back (HI-7, SY-10)`() {
+        receive(1, "Dinner", "Taxi")
+        received()
+        val action = posted.single().actions.single()
+        assertEquals("Mark all as read", action.title.toString())
+        val tapped = shadowOf(action.actionIntent).savedIntent
+        assertEquals(ReadReceiver::class.java.name, tapped.component!!.className)
+        assertEquals(trip.hex, tapped.getStringExtra(ReadReceiver.GROUP))
+        val until = tapped.getIntExtra(ReadReceiver.UNTIL, -1)
+        receive(2, "Museum")
+
+        notifications.read(trip, until)
+
+        assertTrue(posted.isEmpty())
+        assertEquals(setOf(until + 1), runBlocking { groups.unseen(trip).first() })
     }
 
     @Test

@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import eu.teele.neugesplitter.MainActivity
 import eu.teele.neugesplitter.R
 import eu.teele.neugesplitter.domain.history.history
@@ -79,6 +80,11 @@ class Notifications(
             Intent(context, MainActivity::class.java)
                 .setIdentifier(id.hex)
                 .putExtra(MainActivity.GROUP, id.hex)
+        val read =
+            Intent(context, ReadReceiver::class.java)
+                .setIdentifier(id.hex)
+                .putExtra(ReadReceiver.GROUP, id.hex)
+                .putExtra(ReadReceiver.UNTIL, newest)
         val notification =
             Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_activity)
@@ -96,9 +102,31 @@ class Notifications(
                         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                     )
                 )
+                .addAction(
+                    Notification.Action.Builder(
+                            Icon.createWithResource(context, R.drawable.ic_activity),
+                            context.getString(R.string.mark_all_read),
+                            PendingIntent.getBroadcast(
+                                context,
+                                0,
+                                read,
+                                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                            ),
+                        )
+                        .build()
+                )
                 .setAutoCancel(true)
                 .build()
         manager.notify(id.hex, NOTIFICATION, notification)
+    }
+
+    /**
+     * Marks group [id]'s changes up to [until] in its log as seen and takes back its notification,
+     * as the notification's action does (HI-7).
+     */
+    fun read(id: GroupId, until: Int) {
+        groups.seenUntil(id, until)
+        manager.cancel(id.hex, NOTIFICATION)
     }
 
     /** Takes back every notification, as the app coming on screen does. */
