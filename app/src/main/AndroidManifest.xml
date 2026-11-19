@@ -44,9 +44,9 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-        <!-- A notification's "mark all as read" (HI-7). -->
+        <!-- A notification's "mark all as read" (HI-7), and its being swiped away. -->
         <receiver
-            android:name=".work.ReadReceiver"
+            android:name=".work.NotificationReceiver"
             android:exported="false" />
     </application>
 

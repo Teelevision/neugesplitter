@@ -18,9 +18,9 @@ import kotlinx.coroutines.flow.first
 
 /**
  * Tells about changes others made to a shared group once a pass in the background has received them
- * (SY-10): one notification per group, listing what is not seen yet, newest first, which opening
- * the app clears. Each change is told about once; while the app is on screen, Activity shows them
- * instead (HI-5).
+ * (SY-10): one notification per group, listing what is not seen yet and was not on one swiped away,
+ * newest first, which opening the app clears. Each change is told about once; while the app is on
+ * screen, Activity shows them instead (HI-5).
  */
 class Notifications(
     private val context: Context,
@@ -30,7 +30,10 @@ class Notifications(
 ) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
-    /** Each group's newest log position told about or received on screen, by hex id. */
+    /**
+     * Each group's newest log position told about or received on screen, by hex id, and the newest
+     * on a notification swiped away, by hex id and `.dismissed`.
+     */
     private val told = context.getSharedPreferences("notified", Context.MODE_PRIVATE)
 
     /** Creates the channel, or renames it after a change of language. */
@@ -47,7 +50,8 @@ class Notifications(
 
     /** Tells about what a pass over group [id] received that is newer than anything told yet. */
     suspend fun received(id: GroupId) {
-        val unseen = groups.unseen(id).first()
+        val after = told.getInt(dismissedKey(id), -1)
+        val unseen = groups.unseen(id).first().filterTo(mutableSetOf()) { it > after }
         val newest = unseen.maxOrNull() ?: return
         if (newest <= told.getInt(id.hex, -1)) return
         told.edit().putInt(id.hex, newest).apply()
@@ -80,11 +84,17 @@ class Notifications(
             Intent(context, MainActivity::class.java)
                 .setIdentifier(id.hex)
                 .putExtra(MainActivity.GROUP, id.hex)
-        val read =
-            Intent(context, ReadReceiver::class.java)
-                .setIdentifier(id.hex)
-                .putExtra(ReadReceiver.GROUP, id.hex)
-                .putExtra(ReadReceiver.UNTIL, newest)
+        fun broadcast(action: String) =
+            PendingIntent.getBroadcast(
+                context,
+                0,
+                Intent(context, NotificationReceiver::class.java)
+                    .setAction(action)
+                    .setIdentifier(id.hex)
+                    .putExtra(NotificationReceiver.GROUP, id.hex)
+                    .putExtra(NotificationReceiver.UNTIL, newest),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
         val notification =
             Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_activity)
@@ -106,28 +116,35 @@ class Notifications(
                     Notification.Action.Builder(
                             Icon.createWithResource(context, R.drawable.ic_activity),
                             context.getString(R.string.mark_all_read),
-                            PendingIntent.getBroadcast(
-                                context,
-                                0,
-                                read,
-                                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                            ),
+                            broadcast(NotificationReceiver.READ),
                         )
                         .build()
                 )
+                .setDeleteIntent(broadcast(NotificationReceiver.DISMISSED))
                 .setAutoCancel(true)
                 .build()
         manager.notify(id.hex, NOTIFICATION, notification)
     }
 
     /**
-     * Marks group [id]'s changes up to [until] in its log as seen and takes back its notification,
-     * as the notification's action does (HI-7).
+     * Marks what group [id]'s notification told about, up to [until] in its log, as seen and takes
+     * it back, as its action does (HI-7).
      */
     fun read(id: GroupId, until: Int) {
-        groups.seenUntil(id, until)
+        groups.seenBetween(id, told.getInt(dismissedKey(id), -1) + 1, until)
         manager.cancel(id.hex, NOTIFICATION)
     }
+
+    /**
+     * Leaves what group [id]'s notification told about, up to [until] in its log, out of the next,
+     * as swiping it away does.
+     */
+    fun dismissed(id: GroupId, until: Int) {
+        if (until > told.getInt(dismissedKey(id), -1))
+            told.edit().putInt(dismissedKey(id), until).apply()
+    }
+
+    private fun dismissedKey(id: GroupId) = "${id.hex}.dismissed"
 
     /** Takes back every notification, as the app coming on screen does. */
     fun clear() {
@@ -137,7 +154,7 @@ class Notifications(
     /** Forgets group [id], as deleting it does. */
     fun forget(id: GroupId) {
         manager.cancel(id.hex, NOTIFICATION)
-        told.edit().remove(id.hex).apply()
+        told.edit().remove(id.hex).remove(dismissedKey(id)).apply()
     }
 
     /** Forgets every group (PR-9). */

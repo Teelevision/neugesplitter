@@ -149,15 +149,44 @@ class NotificationsTest {
         val action = posted.single().actions.single()
         assertEquals("Mark all as read", action.title.toString())
         val tapped = shadowOf(action.actionIntent).savedIntent
-        assertEquals(ReadReceiver::class.java.name, tapped.component!!.className)
-        assertEquals(trip.hex, tapped.getStringExtra(ReadReceiver.GROUP))
-        val until = tapped.getIntExtra(ReadReceiver.UNTIL, -1)
+        assertEquals(NotificationReceiver::class.java.name, tapped.component!!.className)
+        assertEquals(NotificationReceiver.READ, tapped.action)
+        assertEquals(trip.hex, tapped.getStringExtra(NotificationReceiver.GROUP))
+        val until = tapped.getIntExtra(NotificationReceiver.UNTIL, -1)
         receive(2, "Museum")
 
         notifications.read(trip, until)
 
         assertTrue(posted.isEmpty())
         assertEquals(setOf(until + 1), runBlocking { groups.unseen(trip).first() })
+    }
+
+    @Test
+    fun `a notification swiped away leaves its changes out of the next and unseen (HI-7, SY-10)`() {
+        receive(1, "Dinner", "Taxi")
+        received()
+        val swiped = shadowOf(posted.single().deleteIntent).savedIntent
+        assertEquals(NotificationReceiver.DISMISSED, swiped.action)
+        val first = swiped.getIntExtra(NotificationReceiver.UNTIL, -1)
+        notifications.dismissed(trip, first)
+        notifications.clear()
+
+        receive(2, "Museum")
+        received()
+        val next = posted.single()
+        assertEquals(1, next.number)
+        assertEquals(
+            "Ben added 'Museum'",
+            next.extras.getCharSequence(Notification.EXTRA_TEXT).toString(),
+        )
+        notifications.read(
+            trip,
+            shadowOf(next.actions.single().actionIntent)
+                .savedIntent
+                .getIntExtra(NotificationReceiver.UNTIL, -1),
+        )
+
+        assertEquals(setOf(first - 1, first), runBlocking { groups.unseen(trip).first() })
     }
 
     @Test

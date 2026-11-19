@@ -190,9 +190,12 @@ class GroupRepository(private val driver: SqlDriver) {
         database.unseenQueries.forget(id.hex)
     }
 
-    /** Marks the changes to group [id] up to [position] in its log as seen (HI-7). */
-    fun seenUntil(id: GroupId, position: Int) {
-        database.unseenQueries.seenUntil(id.hex, position.toLong())
+    /**
+     * Marks the changes to group [id] from [from] to [until] in its log, both included, as seen
+     * (HI-7).
+     */
+    fun seenBetween(id: GroupId, from: Int, until: Int) {
+        database.unseenQueries.seenBetween(id.hex, from.toLong(), until.toLong())
     }
 
     /**

@@ -7,8 +7,11 @@ import eu.teele.neugesplitter.Neugesplitter
 import eu.teele.neugesplitter.domain.value.GroupId
 import kotlinx.coroutines.launch
 
-/** Marks what a notification told about as read, from its action (HI-7, SY-10). */
-class ReadReceiver : BroadcastReceiver() {
+/**
+ * Marks what a notification told about as read, from its action, or notes it swiped away (HI-7,
+ * SY-10).
+ */
+class NotificationReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra(GROUP)?.let(GroupId::parse) ?: return
@@ -17,7 +20,10 @@ class ReadReceiver : BroadcastReceiver() {
         val pending = goAsync()
         graph.scope.launch {
             try {
-                graph.notifications.read(id, until)
+                when (intent.action) {
+                    READ -> graph.notifications.read(id, until)
+                    DISMISSED -> graph.notifications.dismissed(id, until)
+                }
             } finally {
                 pending.finish()
             }
@@ -25,6 +31,8 @@ class ReadReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        const val READ = "eu.teele.neugesplitter.READ"
+        const val DISMISSED = "eu.teele.neugesplitter.DISMISSED"
         /** The group's hex id. */
         const val GROUP = "group"
         /** The newest log position the notification told about. */

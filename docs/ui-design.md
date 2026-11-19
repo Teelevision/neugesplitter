@@ -311,8 +311,10 @@ the history, and up to five such lines expanded, the rest counted. Each change
 is told about once, nothing is told while the app is on screen, and bringing the
 app on screen takes every notification back. Tapping one opens the group on
 Activity; its **Mark all as read** marks what it told about as seen and takes it
-back, leaving anything received since unseen (HI-7). The app asks for the
-permission once, the first time a shared group is opened.
+back, leaving anything received since unseen (HI-7). What was on a notification
+swiped away stays unseen but is left out of the group's next notification, and
+so out of what that one marks as read. The app asks for the permission once, the
+first time a shared group is opened.
 
 ### To-dos
 

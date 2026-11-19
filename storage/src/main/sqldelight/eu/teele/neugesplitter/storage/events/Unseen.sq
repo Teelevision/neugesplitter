@@ -37,15 +37,22 @@ seenEntry:
 DELETE FROM unseen
 WHERE group_id = ? AND entry = ?;
 
-seenUntil:
+seenBetween:
 DELETE FROM unseen
 WHERE group_id = :group_id
+  AND local_order >= (
+      SELECT local_order
+      FROM event_row
+      WHERE group_id = :group_id
+      ORDER BY local_order
+      LIMIT 1 OFFSET :from
+  )
   AND local_order <= (
       SELECT local_order
       FROM event_row
       WHERE group_id = :group_id
       ORDER BY local_order
-      LIMIT 1 OFFSET :position
+      LIMIT 1 OFFSET :until
   );
 
 forget:
