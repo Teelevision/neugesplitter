@@ -447,7 +447,8 @@ tapped: with none, they are per week, month or year, counted back from today;
 with one, they are that weekday, day or month. The total gives the average, the
 lowest and the highest; each category its average, its highest and how often
 anything was spent on it, largest average first. Treemap emojis sit on a disc in
-the surface colour, so that they read on any tile.
+the surface colour, so that they read on any tile. On the flow chart, a category
+on both sides has the same colour on both.
 
 Where the user acts as a member, a **Group / My share** toggle switches the
 spending charts to the user's share as a beneficiary. Colours are Okabe and

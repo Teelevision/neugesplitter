@@ -565,9 +565,15 @@ are described in [sync-design.md](sync-design.md).
   for which expense, so the bands do not claim to. Both sides are stacked
   largest first along the same total, and each band is where an income node and
   an expense node overlap; that is the one layout in which no two bands cross.
-  What one side lacks to match the other is a node without a label at the bottom
-  of that side: on the income side when more was spent than came in, on the
-  expense side when something was left over.
+  The exception is a category on both sides, such as an insurance payout and the
+  premiums: it leads both sides and flows into itself first, because that is the
+  one pairing the reader does assume, and only what is left over is laid by
+  overlap. One such category never makes bands cross; several may, which the
+  pairing is worth. Only categories shown on their own on both sides are paired,
+  so none is drawn out of the rest for it. What one side lacks to match the
+  other is a node without a label at the bottom of that side: on the income side
+  when more was spent than came in, on the expense side when something was left
+  over.
 - **Why are the averages' ranges lowest and highest?** (BA-13) They are what a
   reader understands without a legend. Percentiles would hide a single outlier
   that the lowest and highest show, which in a group's spending — rent once a

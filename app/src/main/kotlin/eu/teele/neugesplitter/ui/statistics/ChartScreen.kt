@@ -630,9 +630,7 @@ private fun FlowsDetail(
         remember(statistics, perspective, window) {
             statistics.flows(perspective, window.from, window.until, limit = 6)
         }
-    val income =
-        flowNodes(group, flows.income, flows.expenses.size, colours.outline, colours.outlineVariant)
-    val expenses = flowNodes(group, flows.expenses, 0, colours.outline, colours.outlineVariant)
+    val (income, expenses) = flowNodes(group, flows, colours.outline, colours.outlineVariant)
 
     PerspectiveToggle(me, mine) { mine = it }
     PeriodControls(

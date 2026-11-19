@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import eu.teele.neugesplitter.R
 import eu.teele.neugesplitter.domain.group.Group
 import eu.teele.neugesplitter.domain.group.Member
+import eu.teele.neugesplitter.domain.statistics.Flows
 import eu.teele.neugesplitter.domain.statistics.Granularity
 import eu.teele.neugesplitter.domain.statistics.Node
 import eu.teele.neugesplitter.domain.statistics.Period
@@ -158,19 +159,28 @@ internal fun tiles(
     return if (others > 0) tiles + Tile(REST, others, grey) else tiles
 }
 
-/** One side of a flow chart; its categories are coloured from [offset] on. */
+/** Both sides of a flow chart, income first, with a category in the same colour on both. */
 internal fun flowNodes(
     group: Group,
-    nodes: List<Node>,
-    offset: Int,
+    flows: Flows,
     grey: Color,
     balance: Color,
-): List<FlowNode> =
-    nodes.mapIndexed { i, node ->
-        when (node) {
-            is Node.Category ->
-                FlowNode(group.emoji(node.id), seriesColour(i + offset), node.amount.toDouble())
-            is Node.Rest -> FlowNode(REST, grey, node.amount.toDouble())
-            is Node.Balance -> FlowNode(null, balance, node.amount.toDouble())
+): Pair<List<FlowNode>, List<FlowNode>> {
+    val spent = HashMap<CategoryId?, Int>()
+    flows.expenses.forEachIndexed { i, node -> if (node is Node.Category) spent[node.id] = i }
+    fun side(nodes: List<Node>, colour: (Int, Node.Category) -> Int) =
+        nodes.mapIndexed { i, node ->
+            when (node) {
+                is Node.Category ->
+                    FlowNode(
+                        group.emoji(node.id),
+                        seriesColour(colour(i, node)),
+                        node.amount.toDouble(),
+                    )
+                is Node.Rest -> FlowNode(REST, grey, node.amount.toDouble())
+                is Node.Balance -> FlowNode(null, balance, node.amount.toDouble())
+            }
         }
-    }
+    return side(flows.income) { i, node -> spent[node.id] ?: (i + flows.expenses.size) } to
+        side(flows.expenses) { i, _ -> i }
+}

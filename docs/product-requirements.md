@@ -402,8 +402,10 @@ over as a QR code (BE-18).
 - **BA-14** (Core): The app MUST show income and expenses per category for a
   period as a flow chart: income on the left, expenses on the right, each
   largest first, and what one side lacks to match the other as an unlabelled
-  node at the bottom of that side. The bands MUST NOT cross, and a band thick
-  enough MUST say its amount.
+  node at the bottom of that side. A category shown on both sides MUST lead
+  both, flow into itself as far as it can and have the same colour on both. The
+  bands MUST NOT cross unless more than one category is on both sides, and a
+  band thick enough MUST say its amount.
 - **BA-15** (Core): A chart along time MUST pan with one finger, no later than
   today and no earlier than the first entry, zoom with two, and read off values
   under a long-pressed finger. It MUST offer fixed spans back from today and a

@@ -278,19 +278,8 @@ private fun Preview(chart: Chart, statistics: Statistics, me: MemberId?, onClick
                 onClick,
                 height = 160.dp,
             ) {
-                FlowChart(
-                    flowNodes(
-                        group,
-                        flows.income,
-                        flows.expenses.size,
-                        colours.outline,
-                        colours.outlineVariant,
-                    ),
-                    flowNodes(group, flows.expenses, 0, colours.outline, colours.outlineVariant),
-                    flows.links,
-                    amounts,
-                    it,
-                )
+                val (left, right) = flowNodes(group, flows, colours.outline, colours.outlineVariant)
+                FlowChart(left, right, flows.links, amounts, it)
             }
         }
     }
