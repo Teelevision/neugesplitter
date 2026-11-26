@@ -4,7 +4,6 @@ import eu.teele.neugesplitter.domain.entry.Entry
 import eu.teele.neugesplitter.domain.entry.Kind
 import eu.teele.neugesplitter.domain.entry.Side
 import eu.teele.neugesplitter.domain.value.Amount
-import eu.teele.neugesplitter.domain.value.AttachmentName
 import eu.teele.neugesplitter.domain.value.CategoryId
 import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.domain.value.EntryId
@@ -23,37 +22,16 @@ data class Template(
     val payers: Side,
     val beneficiaries: Side,
     val note: String? = null,
-    val attachments: List<AttachmentName>? = null,
     val categoryId: CategoryId? = null,
 ) {
     fun on(id: EntryId, date: EntryDate): Entry =
-        Entry(
-            id,
-            kind,
-            description,
-            date,
-            amount,
-            payers,
-            beneficiaries,
-            note,
-            attachments,
-            categoryId,
-        )
+        Entry(id, kind, description, date, amount, payers, beneficiaries, note, categoryId)
 
     companion object {
         /** [entry] without its id and date. */
         fun of(entry: Entry): Template =
             with(entry) {
-                Template(
-                    kind,
-                    description,
-                    amount,
-                    payers,
-                    beneficiaries,
-                    note,
-                    attachments,
-                    categoryId,
-                )
+                Template(kind, description, amount, payers, beneficiaries, note, categoryId)
             }
     }
 }

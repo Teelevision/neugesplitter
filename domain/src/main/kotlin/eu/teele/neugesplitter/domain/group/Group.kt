@@ -4,6 +4,8 @@ import eu.teele.neugesplitter.domain.Malformed
 import eu.teele.neugesplitter.domain.balance.Settlement
 import eu.teele.neugesplitter.domain.category.Category
 import eu.teele.neugesplitter.domain.category.defaultCategories
+import eu.teele.neugesplitter.domain.comment.Comment
+import eu.teele.neugesplitter.domain.comment.Commented
 import eu.teele.neugesplitter.domain.entry.Entry
 import eu.teele.neugesplitter.domain.entry.Side
 import eu.teele.neugesplitter.domain.event.EntryChanges
@@ -21,6 +23,7 @@ import eu.teele.neugesplitter.domain.todo.moved
 import eu.teele.neugesplitter.domain.value.Amount
 import eu.teele.neugesplitter.domain.value.CategoryId
 import eu.teele.neugesplitter.domain.value.Colour
+import eu.teele.neugesplitter.domain.value.CommentId
 import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.domain.value.EntryId
 import eu.teele.neugesplitter.domain.value.EventId
@@ -63,6 +66,10 @@ data class Group(
     /** Every todo deleted, which a later event may still name and then leaves alone. */
     val binned: Map<TodoId, Todo> = emptyMap(),
     val categories: Map<CategoryId, Category> = defaultCategories().associateBy { it.id },
+    /** On entries and occurrences, deleted entries' included (EN-11). */
+    val comments: Map<CommentId, Comment> = emptyMap(),
+    /** Every comment deleted, which a `comment.updated` restores. */
+    val uncommented: Map<CommentId, Comment> = emptyMap(),
 ) {
 
     /**
@@ -239,7 +246,57 @@ data class Group(
                     )
                 }
             }
+
+            is Event.CommentCreated -> {
+                val new = event.comment
+                if (new.id in comments || new.id in uncommented) {
+                    throw Malformed("comment ${new.id} is created twice")
+                }
+                when (val on = new.on) {
+                    is Commented.Entry -> known(on.entry)
+                    is Commented.Occurrence ->
+                        if (on.series !in series) throw Malformed("no series ${on.series} in $id")
+                }
+                val comment = Comment(new.id, new.on, event.by, event.at, new.text, new.attachments)
+                copy(comments = comments.with(new.id, checked(comment)))
+            }
+
+            is Event.CommentUpdated -> {
+                val comment =
+                    comments[event.target]
+                        ?: uncommented[event.target]
+                        ?: throw Malformed("no comment ${event.target} in group $id")
+                if (event.comment.isEmpty) throw Malformed("comment.updated changes nothing")
+                val updated =
+                    comment.copy(
+                        text = event.comment.text.or(comment.text),
+                        attachments = event.comment.attachments.or(comment.attachments),
+                        edited = true,
+                    )
+                copy(
+                    comments = comments.with(updated.id, checked(updated)),
+                    uncommented = uncommented.without(updated.id),
+                )
+            }
+
+            // Deleting twice is not a contradiction, as with entries.
+            is Event.CommentDeleted -> {
+                val comment = comments[event.target]
+                when {
+                    comment != null ->
+                        copy(
+                            comments = comments.without(comment.id),
+                            uncommented = uncommented.with(comment.id, comment),
+                        )
+                    event.target in uncommented -> this
+                    else -> throw Malformed("no comment ${event.target} in group $id")
+                }
+            }
         }
+
+    /** The comments on [entry], an entry's or an occurrence's id, oldest first (EN-11). */
+    fun comments(entry: EntryId): List<Comment> =
+        comments.values.filter { it.on.entry == entry }.sortedWith(compareBy({ it.at }, { it.id }))
 
     /**
      * Every occurrence due by [today], the installation's local date, pending ones included
@@ -300,7 +357,6 @@ data class Group(
             payers = changes.payers.or(payers),
             beneficiaries = changes.beneficiaries.or(beneficiaries),
             note = changes.note.or(note),
-            attachments = changes.attachments.or(attachments),
             categoryId = changes.categoryId.or(categoryId),
         )
 
@@ -341,6 +397,17 @@ data class Group(
     private fun checked(entry: Entry): Entry {
         requireSplittable("entry ${entry.id}", entry.amount, entry.payers, entry.beneficiaries)
         return entry.copy(categoryId = entry.categoryId?.takeIf(categories::containsKey))
+    }
+
+    /** A comment says something or carries a file. */
+    private fun checked(comment: Comment): Comment {
+        if (comment.text.isBlank() && comment.attachments.isEmpty()) {
+            throw Malformed("comment ${comment.id} is empty")
+        }
+        if (comment.attachments.any { it.size < 0 }) {
+            throw Malformed("comment ${comment.id} has an attachment of negative size")
+        }
+        return comment
     }
 
     private fun checked(template: Template, what: String): Template {

@@ -209,7 +209,20 @@ are described in [sync-design.md](sync-design.md).
 - **Backends inside a home network only?** Supported later, with the "syncs only
   when I am home" behaviour presented as normal (SY-12).
 - **Where do attachments live?** On the group's backend, next to its entries
-  (EN-11).
+  (EN-11). They hang off comments, not entries: a receipt is a remark about an
+  entry with a file, made by somebody at some time, and a comment already is
+  that. The entry's own `note` stays, as its description's longer form; the
+  entry's `attachments` field the format reserved went, since nothing ever wrote
+  it, and a reader ignores it like any field it does not know.
+- **Who may edit or delete a comment?** Any member, as with entries; the history
+  shows who did. A comment is dated when it was written, shown with the time.
+- **Who makes the preview?** The sender, once, as it attaches the file — the one
+  device that has it anyway. A receiver never renders a file to make one, and
+  ignores a preview over 200 KiB. The sender only makes those that are cheap: an
+  image is decoded straight to a small size, and skipped past 100 megapixels;
+  other files get one only if their provider has a thumbnail.
+- **Can a group not shared have attachments?** Yes. Its files stay on the device
+  and go up before its log once it is shared, as its events do.
 - **Are recurring occurrences stored?** No. An occurrence follows by calculation
   from the series definition, which every installation already has, so every
   installation derives the same one and nothing needs to be written or synced
@@ -274,7 +287,7 @@ are described in [sync-design.md](sync-design.md).
   provider's tools, and keeps the bytes so that a later version can restore from
   them.
 - **Are orphaned attachments collected?** No. An attachment is uploaded before
-  the event referencing it, so an abandoned entry can leave one behind, and
+  the event referencing it, so an abandoned comment can leave one behind, and
   nothing deletes it — the credential cannot, and a sweep could never be sure no
   installation is about to reference it. Nothing points at an orphan, so no
   installation downloads one, and a group moving to a new backend sheds them:

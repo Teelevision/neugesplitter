@@ -18,6 +18,7 @@ import eu.teele.neugesplitter.storage.settings.BackendSettings
 import eu.teele.neugesplitter.storage.settings.KeystoreVault
 import eu.teele.neugesplitter.storage.settings.Secrets
 import eu.teele.neugesplitter.storage.settings.SecretsDatabase
+import eu.teele.neugesplitter.sync.AttachmentFiles
 import eu.teele.neugesplitter.sync.Keyring
 import eu.teele.neugesplitter.sync.LogStore
 import eu.teele.neugesplitter.ui.longDate
@@ -27,6 +28,7 @@ import eu.teele.neugesplitter.work.Mornings
 import eu.teele.neugesplitter.work.Notifications
 import eu.teele.neugesplitter.work.Syncing
 import eu.teele.neugesplitter.work.WorkPolls
+import java.io.File
 import java.io.FileInputStream
 import java.nio.channels.FileChannel
 import java.security.SecureRandom
@@ -91,6 +93,9 @@ class AppGraph(context: Context) {
         )
     }
 
+    /** Every group's attachments, in the app's own files (format-spec 9). */
+    val attachmentFiles = AttachmentFiles(File(context.filesDir, ATTACHMENTS))
+
     val syncing =
         Syncing(
             groups = groups,
@@ -111,7 +116,10 @@ class AppGraph(context: Context) {
                 // Another member may have made one due; before the morning, the morning tells it.
                 notifications.suggested(it, today(), LocalTime.now() >= MORNING)
             },
+            attachments = attachmentFiles,
         )
+
+    val attachments = Attachments(context, attachmentFiles, syncing::attachment)
 
     private val random = SecureRandom()
 
@@ -151,6 +159,9 @@ class AppGraph(context: Context) {
 
     fun now(): Instant = Instant.now()
 }
+
+/** Where in the app's files attachments are held, as the file provider shares them too. */
+const val ATTACHMENTS = "attachments"
 
 class Neugesplitter : Application(), Configuration.Provider {
 

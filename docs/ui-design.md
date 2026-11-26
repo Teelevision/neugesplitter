@@ -205,6 +205,7 @@ Below that, entries newest first, grouped under date headers. Each row carries:
   under the amount: tinted for a gain, another tint for a loss, neutral for
   zero, and the sign carries it without colour (BA-7, UX-6)
 - a small repeat glyph when the entry came from a series (RE-9)
+- a small speech bubble when it has comments (EN-11)
 - "edited" when it was changed after creation (HI-4)
 - a dot while the change has not been seen (HI-5)
 
@@ -501,7 +502,9 @@ and a save action. Top to bottom:
 - **For** — the same control for beneficiaries, independent of the payer side
   (EN-5, EN-6).
 - **Repeats** — a switch that opens the recurrence sheet (RE-1).
-- Note and attachments, when EN-11 arrives.
+
+Notes and files are comments on the entry detail, not part of the editor
+(EN-11).
 
 When more than one member is on a side, the per-member result is shown under
 that side as the user types, both sides at once (SP-6). Save is disabled, with
@@ -619,6 +622,19 @@ series repeats and links to it unless it was opened from there (RE-9), and under
 its date, like the editor, whether it was moved off its due date or is due off
 the series' dates; it has no history of its own, and deleting it deletes only
 that occurrence (RE-15).
+
+Below, **Comments** (EN-11), oldest first: who wrote each, when to the minute,
+"edited" once changed, the text, and its files as tiles of the preview or a file
+icon, with name and size, scrolling sideways. Each has an overflow with edit and
+delete, for any member; deleting asks first. **Add a comment** opens a dialog
+with the text, the files attached so far, each removable, and **Attach files**,
+which opens the system's picker for any number of any files. Save stays off
+while files are being read in, or while there is neither text nor a file.
+
+A file tapped is fetched if this device does not hold it, with a dialog that can
+be cancelled meanwhile. An image is shown in the app, over the whole screen,
+with **Open in another app**; any other file goes straight to another app, under
+the name it was attached with. A file that cannot be had says so in a toast.
 
 ### Recurring series
 
@@ -921,7 +937,7 @@ destination labels are always shown and never reduced to icons (UX-6).
 
 ## 10. Not in the first version
 
-Categories (EN-10), attachments (EN-11) and export (DA-2) are all later, and
-none of them gets a placeholder in the navigation. There is no onboarding
-carousel, no avatar or photo anywhere — there are no profiles to put one on
-(ID-2) — and no empty dashboard.
+Categories (EN-10), comments (EN-11) and export (DA-2) are all later, and none
+of them gets a placeholder in the navigation. There is no onboarding carousel,
+no avatar or photo anywhere — there are no profiles to put one on (ID-2) — and
+no empty dashboard.

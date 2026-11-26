@@ -7,6 +7,10 @@ import eu.teele.neugesplitter.domain.arbScale
 import eu.teele.neugesplitter.domain.arbSegment
 import eu.teele.neugesplitter.domain.arbSideFor
 import eu.teele.neugesplitter.domain.arbTemplate
+import eu.teele.neugesplitter.domain.comment.Attachment
+import eu.teele.neugesplitter.domain.comment.CommentChanges
+import eu.teele.neugesplitter.domain.comment.Commented
+import eu.teele.neugesplitter.domain.comment.NewComment
 import eu.teele.neugesplitter.domain.entry.Kind
 import eu.teele.neugesplitter.domain.event.Change
 import eu.teele.neugesplitter.domain.event.EntryChanges
@@ -19,12 +23,14 @@ import eu.teele.neugesplitter.domain.todo.Todo
 import eu.teele.neugesplitter.domain.todo.TodoMove
 import eu.teele.neugesplitter.domain.value.AttachmentName
 import eu.teele.neugesplitter.domain.value.Colour
+import eu.teele.neugesplitter.domain.value.CommentId
 import eu.teele.neugesplitter.domain.value.EntryId
 import eu.teele.neugesplitter.domain.value.EventId
 import eu.teele.neugesplitter.domain.value.GroupId
 import eu.teele.neugesplitter.domain.value.MemberId
 import eu.teele.neugesplitter.domain.value.SeriesId
 import eu.teele.neugesplitter.domain.value.TodoId
+import eu.teele.neugesplitter.format.json.Limits
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.arbitrary
 import io.kotest.property.arbitrary.boolean
@@ -80,9 +86,24 @@ private val arbMembers: Arb<List<MemberId>> = arbitrary {
 private val arbColour: Arb<Colour> =
     Arb.element("#336699", "#a0B1c2", "#000000", "#FFFFFF").map { Colour.parse(it) }
 
-private val arbAttachments: Arb<List<AttachmentName>> =
-    Arb.list(Arb.long(0L..Long.MAX_VALUE).map { AttachmentName.parse("%064x".format(it)) }, 0..3)
-        .map { it.distinct() }
+private val arbAttachmentName: Arb<AttachmentName> =
+    Arb.long(0L..Long.MAX_VALUE).map { AttachmentName.parse("%064x".format(it)) }
+
+private val arbAttachments: Arb<List<Attachment>> =
+    Arb.list(
+        arbitrary {
+            Attachment(
+                arbAttachmentName.bind(),
+                arbText.bind(),
+                Arb.element("image/jpeg", "application/pdf", "").bind(),
+                Arb.long(0L..Limits.NUMBER).bind(),
+                arbAttachmentName.orNull().bind(),
+            )
+        },
+        0..3,
+    )
+
+private val arbCommentId: Arb<CommentId> = hexId().map { CommentId.parse(it) }
 
 private fun <T> arbChange(value: Arb<T>): Arb<Change<T>> =
     Arb.choice(Arb.constant(Change.Unchanged), value.map { Change.To(it) })
@@ -116,19 +137,16 @@ val arbEntryChanges: Arb<EntryChanges> = arbitrary {
         arbChange(arbSideFor(amount)).bind(),
         arbChange(arbSideFor(amount)).bind(),
         arbChange(arbText.orNull()).bind(),
-        arbChange(arbAttachments.orNull()).bind(),
     )
 }
 
-/** A template with free text, a note and attachments, which the domain's generator leaves out. */
+val arbCommentChanges: Arb<CommentChanges> = arbitrary {
+    CommentChanges(arbChange(arbText).bind(), arbChange(arbAttachments).bind())
+}
+
+/** A template with free text and a note, which the domain's generator leaves out. */
 private val arbFullTemplate = arbitrary {
-    arbTemplate
-        .bind()
-        .copy(
-            description = arbText.bind(),
-            note = arbText.orNull().bind(),
-            attachments = arbAttachments.orNull().bind(),
-        )
+    arbTemplate.bind().copy(description = arbText.bind(), note = arbText.orNull().bind())
 }
 
 /** Any event of format-spec 4.2, with no regard for whether a log of them would replay. */
@@ -136,7 +154,7 @@ val arbEvent: Arb<Event> = arbitrary {
     val id = EventId.parse(hexId().bind())
     val by = arbMember.bind()
     val at = arbInstant.bind()
-    when (Arb.int(0..21).bind()) {
+    when (Arb.int(0..24).bind()) {
         0 ->
             Event.GroupCreated(
                 id,
@@ -226,6 +244,19 @@ val arbEvent: Arb<Event> = arbitrary {
         18 -> Event.TodoCompleted(id, by, at, arbTodoIds.bind())
         19 -> Event.TodoReopened(id, by, at, arbTodoIds.bind())
         20 -> Event.TodoDeleted(id, by, at, arbTodoId.bind())
+        21 -> {
+            val on =
+                if (Arb.boolean().bind()) Commented.Entry(arbEntryId.bind())
+                else Commented.Occurrence(arbSeriesId.bind(), arbDate.bind())
+            Event.CommentCreated(
+                id,
+                by,
+                at,
+                NewComment(arbCommentId.bind(), on, arbText.bind(), arbAttachments.bind()),
+            )
+        }
+        22 -> Event.CommentUpdated(id, by, at, arbCommentId.bind(), arbCommentChanges.bind())
+        23 -> Event.CommentDeleted(id, by, at, arbCommentId.bind())
         else ->
             Event.OccurrenceAmended(
                 id,

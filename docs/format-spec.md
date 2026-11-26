@@ -267,6 +267,9 @@ document does not define is ignored (section 8).
 | `todo.completed`       | `targets`                   |                             |
 | `todo.reopened`        | `targets`                   | Undoes `todo.completed`.    |
 | `todo.deleted`         | `target`                    |                             |
+| `comment.created`      | `comment`                   | On an entry or occurrence.  |
+| `comment.updated`      | `target`, `comment`         | Only what changed.          |
+| `comment.deleted`      | `target`                    |                             |
 
 #### Deletion removes from the state, not from the log
 
@@ -432,18 +435,17 @@ creating a group, and MUST reject a group whose `scale` they cannot honour.
 
 `entry`:
 
-| Field           | Type                                        |
-| --------------- | ------------------------------------------- |
-| `id`            | identifier                                  |
-| `kind`          | `expense`, `income` or `transfer`           |
-| `description`   | string                                      |
-| `date`          | date                                        |
-| `amount`        | amount                                      |
-| `payers`        | side                                        |
-| `beneficiaries` | side                                        |
-| `note`          | string, optional (EN-11)                    |
-| `attachments`   | array of attachment names, optional (EN-11) |
-| `categoryId`    | category identifier, optional               |
+| Field           | Type                              |
+| --------------- | --------------------------------- |
+| `id`            | identifier                        |
+| `kind`          | `expense`, `income` or `transfer` |
+| `description`   | string                            |
+| `date`          | date                              |
+| `amount`        | amount                            |
+| `payers`        | side                              |
+| `beneficiaries` | side                              |
+| `note`          | string, optional                  |
+| `categoryId`    | category identifier, optional     |
 
 A **side**:
 
@@ -621,6 +623,42 @@ every other event.
 A writer MUST NOT write `todo.created` while the list holds 10 000 to-dos. A
 reader accepts a longer list, which concurrent writers can produce, and the
 limit applies again once it is shorter.
+
+#### Comments
+
+A comment (EN-11) is on one entry or one occurrence, never on a series, and
+touches no balance. Its `at` is the date it is shown with.
+
+`comment`:
+
+| Field         | Type                                               |
+| ------------- | -------------------------------------------------- |
+| `id`          | identifier, `comment.created` only                 |
+| `entry`       | entry identifier, `comment.created` only           |
+| `series`      | series identifier, `comment.created` only          |
+| `due`         | date, with `series` only                           |
+| `text`        | string, unformatted                                |
+| `attachments` | array of attachments, optional, in the order shown |
+
+A comment names either `entry`, or `series` and `due`, and nothing else is
+malformed. The entry MAY be deleted, as an occurrence MAY be one the series
+never yields; the comment is kept with it. A comment whose `text` is blank and
+which has no attachments is malformed, whichever event leaves it so.
+
+An **attachment**:
+
+| Field     | Type                                                    |
+| --------- | ------------------------------------------------------- |
+| `name`    | attachment name (section 9)                             |
+| `file`    | string, the file's name where it was attached           |
+| `type`    | string, its media type as the sender knew it            |
+| `size`    | integer of at least 0, its size in bytes                |
+| `preview` | attachment name, optional, of a small image of the file |
+
+`comment.updated` is a merge as `entry.updated` is; `attachments` replaces the
+whole array. It MAY name a deleted comment, which puts it back.
+`comment.deleted` repeated is accepted. Any member may edit or delete any
+comment, as any entry (EN-9).
 
 ## 5. Encryption and integrity
 
@@ -824,14 +862,23 @@ zero could absorb it.
 ## 9. Attachments
 
 An attachment is stored at `attachments/<name>` where `name` is the hex SHA-256
-of its plaintext bytes. It is referenced by that name from an entry.
+of its plaintext bytes. It is referenced by that name from a comment (section
+4.2), with its size, which a reader MAY refuse to fetch beyond.
 
 An attachment MUST be uploaded before any event referencing it, so that a
 reference always resolves.
 
-Nothing deletes an attachment. One uploaded for an entry that was never saved
-stays where it is, and no installation ever fetches it, because nothing points
-at it (event-model section 7).
+A **preview** is an image the sender makes, if it can cheaply, so that nobody
+else has to: JPEG, PNG, WebP or GIF, at most 640 pixels on its longer side and
+at most 200 KiB. A reader MAY ignore one that is larger, and does not render the
+file itself to make one. A small image is its own preview, `preview` then equal
+to `name`. A preview is an attachment like any other, uploaded first.
+
+There is no limit on the size of an attachment that is not a preview.
+
+Nothing deletes an attachment. One uploaded for a comment that was never saved,
+or taken off one later, stays where it is, and no installation ever fetches it,
+because nothing points at it (event-model section 7).
 
 ## 10. Test vectors
 
@@ -914,6 +961,12 @@ attachments/<name>                    as section 9, once there are any
   passphrase. Entry names stay readable.
 - A reader ignores entries it does not know, refuses an entry larger than a log
   object may be, and holds no more than 64 MiB of a file uncompressed.
+  Attachments are exempt: they are written to storage as they are read, each
+  checked against its name, and are any size.
+- **Attachments** are those the groups' comments name, deleted ones' included,
+  once each however many groups name it. One the exporting device could neither
+  find nor fetch is left out, and is unavailable after importing.
 - **Importing** stores a group as a new one, with a new id written into its
   `group.created` and every other field kept, unshared; its events wait to be
-  uploaded like any written on the device, if it is ever shared.
+  uploaded like any written on the device, if it is ever shared, and its
+  attachments with them, first.

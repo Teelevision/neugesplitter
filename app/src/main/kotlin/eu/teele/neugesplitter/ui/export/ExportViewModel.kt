@@ -2,12 +2,15 @@ package eu.teele.neugesplitter.ui.export
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import eu.teele.neugesplitter.Attachments
+import eu.teele.neugesplitter.domain.value.AttachmentName
 import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.domain.value.GroupId
 import eu.teele.neugesplitter.format.crypto.Passphrases
 import eu.teele.neugesplitter.format.export.ExportFile
 import eu.teele.neugesplitter.format.export.ExportedGroup
 import eu.teele.neugesplitter.storage.GroupRepository
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.util.Locale
@@ -67,6 +70,8 @@ class ExportViewModel(
     private val ids: List<GroupId>,
     private val today: () -> EntryDate,
     private val locale: Locale,
+    /** An attachment held or fetched, no larger than the limit; null if neither can be. */
+    private val attachment: suspend (GroupId, AttachmentName, Long) -> File? = { _, _, _ -> null },
 ) : ViewModel() {
 
     private val mutable = MutableStateFlow(ExportState(count = ids.size))
@@ -171,7 +176,16 @@ class ExportViewModel(
                                     .takeIf { it.isNotEmpty() }
                                     ?.let { ExportedGroup(id, it) }
                             }
-                        ExportFile.write(exported, open(), passphrase)
+                        // What cannot be had now is left out, and unavailable once imported.
+                        val files = buildMap {
+                            for (id in ids) {
+                                for ((name, limit) in attached(id)) {
+                                    if (name !in this)
+                                        attachment(id, name, limit)?.let { put(name, it) }
+                                }
+                            }
+                        }
+                        ExportFile.write(exported, open(), passphrase, files)
                         true
                     } catch (_: IOException) {
                         false
@@ -184,6 +198,19 @@ class ExportViewModel(
             mutable.update {
                 if (written) it.copy(busy = false, step = ExportStep.DONE)
                 else it.copy(busy = false, failed = true)
+            }
+        }
+    }
+
+    /** Every file group [id]'s comments name, deleted ones' too, each with the most it may be. */
+    private fun attached(id: GroupId): Map<AttachmentName, Long> {
+        val group = groups.load(id) ?: return emptyMap()
+        return buildMap {
+            for (comment in group.comments.values + group.uncommented.values) {
+                for (attachment in comment.attachments) {
+                    put(attachment.name, attachment.size)
+                    attachment.preview?.let { putIfAbsent(it, Attachments.PREVIEW) }
+                }
             }
         }
     }

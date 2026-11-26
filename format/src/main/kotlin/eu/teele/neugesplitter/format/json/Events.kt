@@ -3,6 +3,10 @@ package eu.teele.neugesplitter.format.json
 import eu.teele.neugesplitter.domain.Malformed
 import eu.teele.neugesplitter.domain.category.BuiltInCategory
 import eu.teele.neugesplitter.domain.category.Category
+import eu.teele.neugesplitter.domain.comment.Attachment
+import eu.teele.neugesplitter.domain.comment.CommentChanges
+import eu.teele.neugesplitter.domain.comment.Commented
+import eu.teele.neugesplitter.domain.comment.NewComment
 import eu.teele.neugesplitter.domain.entry.Entry
 import eu.teele.neugesplitter.domain.entry.Kind
 import eu.teele.neugesplitter.domain.entry.Side
@@ -24,6 +28,7 @@ import eu.teele.neugesplitter.domain.value.Amount
 import eu.teele.neugesplitter.domain.value.AttachmentName
 import eu.teele.neugesplitter.domain.value.CategoryId
 import eu.teele.neugesplitter.domain.value.Colour
+import eu.teele.neugesplitter.domain.value.CommentId
 import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.domain.value.EntryId
 import eu.teele.neugesplitter.domain.value.EventId
@@ -193,6 +198,17 @@ internal object Events {
             "todo.completed" -> Event.TodoCompleted(id, by, at, json.required("targets", targets))
             "todo.reopened" -> Event.TodoReopened(id, by, at, json.required("targets", targets))
             "todo.deleted" -> Event.TodoDeleted(id, by, at, json.required("target", todoId))
+            "comment.created" -> Event.CommentCreated(id, by, at, json.required("comment", comment))
+            "comment.updated" ->
+                Event.CommentUpdated(
+                    id,
+                    by,
+                    at,
+                    json.required("target", commentId),
+                    json.required("comment", commentChanges),
+                )
+            "comment.deleted" ->
+                Event.CommentDeleted(id, by, at, json.required("target", commentId))
             else -> throw Unsupported("event type '$type'")
         }
 
@@ -296,6 +312,12 @@ internal object Events {
             is Event.TodoCompleted -> put("targets", idsJson(event.targets))
             is Event.TodoReopened -> put("targets", idsJson(event.targets))
             is Event.TodoDeleted -> put("target", event.target.hex)
+            is Event.CommentCreated -> put("comment", commentJson(event.comment))
+            is Event.CommentUpdated -> {
+                put("target", event.target.hex)
+                put("comment", changesJson(event.comment))
+            }
+            is Event.CommentDeleted -> put("target", event.target.hex)
         }
     }
 }
@@ -308,10 +330,11 @@ private val memberId: Decoder<MemberId> = parsed(MemberId::parse)
 private val entryId: Decoder<EntryId> = parsed(EntryId::parse)
 private val seriesId: Decoder<SeriesId> = parsed(SeriesId::parse)
 private val todoId: Decoder<TodoId> = parsed(TodoId::parse)
+private val commentId: Decoder<CommentId> = parsed(CommentId::parse)
 private val groupId: Decoder<GroupId> = parsed(GroupId::parse)
 private val date: Decoder<EntryDate> = parsed(EntryDate::parse)
 private val colour: Decoder<Colour> = parsed(Colour::parse)
-private val attachment: Decoder<AttachmentName> = parsed(AttachmentName::parse)
+private val attachmentName: Decoder<AttachmentName> = parsed(AttachmentName::parse)
 private val amount: Decoder<Amount> = parsed(Amount::parse)
 
 private val INSTANT = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z""")
@@ -334,10 +357,6 @@ private val scale: Decoder<Scale> = { value, name ->
 
 private val members: Decoder<List<MemberId>> = { value, name ->
     array(value, name).map { memberId(it, name) }
-}
-
-private val attachments: Decoder<List<AttachmentName>> = { value, name ->
-    array(value, name).map { attachment(it, name) }
 }
 
 private fun <T> enumeration(vararg values: Pair<String, T>): Decoder<T> = { value, name ->
@@ -494,7 +513,6 @@ private val entryChanges: Decoder<EntryChanges> = { value, name ->
         json.change("payers", side),
         json.change("beneficiaries", side),
         json.clearable("note", ::text),
-        json.clearable("attachments", attachments),
         json.clearable("categoryId", categoryId),
     )
 }
@@ -508,25 +526,11 @@ private fun template(json: JsonObject) =
         json.required("payers", side),
         json.required("beneficiaries", side),
         json.optional("note", ::text),
-        json.optional("attachments", attachments),
         json.optional("categoryId", categoryId),
     )
 
 private fun entryJson(entry: Entry) =
-    templateJson(
-        Template(
-            entry.kind,
-            entry.description,
-            entry.amount,
-            entry.payers,
-            entry.beneficiaries,
-            entry.note,
-            entry.attachments,
-            entry.categoryId,
-        ),
-        id = entry.id,
-        date = entry.date,
-    )
+    templateJson(Template.of(entry), id = entry.id, date = entry.date)
 
 private fun templateJson(template: Template, id: EntryId? = null, date: EntryDate? = null) =
     buildJsonObject {
@@ -539,9 +543,6 @@ private fun templateJson(template: Template, id: EntryId? = null, date: EntryDat
         put("beneficiaries", sideJson(template.beneficiaries))
         template.note?.let { put("note", it) }
         template.categoryId?.let { put("categoryId", it.hex) }
-        template.attachments?.let { names ->
-            put("attachments", buildJsonArray { names.forEach { add(it.hex) } })
-        }
     }
 
 private fun changesJson(entry: EntryChanges) = buildJsonObject {
@@ -552,10 +553,86 @@ private fun changesJson(entry: EntryChanges) = buildJsonObject {
     put("payers", entry.payers) { sideJson(it) }
     put("beneficiaries", entry.beneficiaries) { sideJson(it) }
     put("note", entry.note) { JsonPrimitive(it) }
-    put("attachments", entry.attachments) { names ->
-        buildJsonArray { names.forEach { add(it.hex) } }
-    }
     put("categoryId", entry.categoryId) { JsonPrimitive(it.hex) }
+}
+
+// --- Comments and attachments (format-spec 4.2, 9) -----------------------------------------------
+
+private val attachment: Decoder<Attachment> = { value, name ->
+    val json = obj(value, name)
+    val size = json.required("size", ::integer)
+    if (size < 0) throw Malformed("'size' is negative")
+    Attachment(
+        json.required("name", attachmentName),
+        json.required("file", ::text),
+        json.required("type", ::text),
+        size,
+        json.optional("preview", attachmentName),
+    )
+}
+
+private val attachments: Decoder<List<Attachment>> = { value, name ->
+    array(value, name).map { attachment(it, name) }
+}
+
+private val comment: Decoder<NewComment> = { value, name ->
+    val json = obj(value, name)
+    val entry = json.optional("entry", entryId)
+    val series = json.optional("series", seriesId)
+    val on =
+        when {
+            entry != null && series == null -> {
+                json.forbid("due", "a comment on an entry")
+                Commented.Entry(entry)
+            }
+            entry == null && series != null ->
+                Commented.Occurrence(series, json.required("due", date))
+            else -> throw Malformed("a comment names either 'entry' or 'series' and 'due'")
+        }
+    NewComment(
+        json.required("id", commentId),
+        on,
+        json.required("text", ::text),
+        json.optional("attachments", attachments).orEmpty(),
+    )
+}
+
+private val commentChanges: Decoder<CommentChanges> = { value, name ->
+    val json = obj(value, name)
+    json.forbid("id", "an update")
+    json.forbid("entry", "an update")
+    json.forbid("series", "an update")
+    CommentChanges(json.change("text", ::text), json.change("attachments", attachments))
+}
+
+private fun attachmentJson(attachment: Attachment) = buildJsonObject {
+    put("name", attachment.name.hex)
+    put("file", attachment.file)
+    put("type", attachment.type)
+    put("size", attachment.size)
+    attachment.preview?.let { put("preview", it.hex) }
+}
+
+private fun attachmentsJson(attachments: List<Attachment>) = buildJsonArray {
+    attachments.forEach { add(attachmentJson(it)) }
+}
+
+private fun commentJson(comment: NewComment) = buildJsonObject {
+    put("id", comment.id.hex)
+    when (val on = comment.on) {
+        is Commented.Entry -> put("entry", on.entry.hex)
+        is Commented.Occurrence -> {
+            put("series", on.series.hex)
+            put("due", on.due.toString())
+        }
+    }
+    put("text", comment.text)
+    if (comment.attachments.isNotEmpty()) put("attachments", attachmentsJson(comment.attachments))
+}
+
+private fun changesJson(comment: CommentChanges) = buildJsonObject {
+    put("text", comment.text) { JsonPrimitive(it) }
+    put("attachments", comment.attachments) { attachmentsJson(it) }
 }
 
 private fun sideJson(side: Side) = buildJsonObject {

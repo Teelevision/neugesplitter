@@ -1,13 +1,26 @@
 package eu.teele.neugesplitter.ui.detail
 
+import android.content.Intent
 import android.os.Looper
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import eu.teele.neugesplitter.ATTACHMENTS
+import eu.teele.neugesplitter.Attachments
 import eu.teele.neugesplitter.domain.category.defaultCategories
+import eu.teele.neugesplitter.domain.comment.Attachment
+import eu.teele.neugesplitter.domain.comment.Commented
+import eu.teele.neugesplitter.domain.comment.NewComment
 import eu.teele.neugesplitter.domain.entry.Entry
 import eu.teele.neugesplitter.domain.entry.Kind
 import eu.teele.neugesplitter.domain.entry.Side
@@ -21,6 +34,7 @@ import eu.teele.neugesplitter.domain.recurrence.Mode
 import eu.teele.neugesplitter.domain.recurrence.Segment
 import eu.teele.neugesplitter.domain.recurrence.Template
 import eu.teele.neugesplitter.domain.value.Amount
+import eu.teele.neugesplitter.domain.value.CommentId
 import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.domain.value.EntryId
 import eu.teele.neugesplitter.domain.value.EventId
@@ -29,12 +43,18 @@ import eu.teele.neugesplitter.domain.value.MemberId
 import eu.teele.neugesplitter.domain.value.SeriesId
 import eu.teele.neugesplitter.storage.Database
 import eu.teele.neugesplitter.storage.GroupRepository
+import eu.teele.neugesplitter.sync.AttachmentFiles
 import eu.teele.neugesplitter.ui.receive
 import eu.teele.neugesplitter.ui.theme.NeugesplitterTheme
+import java.io.File
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -102,8 +122,22 @@ class EntryDetailScreenTest {
             beneficiaries = Side.Equal(listOf(anna.id, ben.id, clara.id)),
         )
 
+    private val files by lazy {
+        AttachmentFiles(File(RuntimeEnvironment.getApplication().filesDir, ATTACHMENTS))
+    }
+
     private fun show(entry: EntryId = entryId, fromSeries: Boolean = false) {
-        val viewModel = EntryDetailViewModel(groups, trip, entry) { today }
+        val viewModel =
+            EntryDetailViewModel(
+                groups,
+                trip,
+                entry,
+                { today },
+                { id(0x300 + events++) },
+                { at },
+                Attachments(RuntimeEnvironment.getApplication(), files) { _, _, _ -> null },
+                CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            )
         compose.setContent {
             NeugesplitterTheme {
                 EntryDetailScreen(
@@ -309,6 +343,103 @@ class EntryDetailScreenTest {
         show(EntryId.occurrence(rent, EntryDate.parse("2026-10-01")))
         waitForText("Not a regular date of this series")
         compose.onNodeWithText("Thursday, October 1, 2026").assertExists()
+    }
+
+    @Test
+    fun `a comment is written on an entry and shown with who wrote it (EN-11)`() {
+        seed(dinner())
+        show()
+        waitForText("Dinner")
+        compose.onNodeWithText("Add a comment").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("The receipt is in the drawer")
+        compose.onNodeWithText("Save").performClick()
+
+        waitForText("The receipt is in the drawer")
+        compose.onNodeWithText("Comments").assertExists()
+        val comment = assertNotNull(groups.load(trip)).comments.values.single()
+        assertEquals(Commented.Entry(entryId), comment.on)
+        assertEquals(anna.id, comment.by)
+        assertEquals(3, compose.onAllNodesWithText("Anna").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `a comment on an occurrence can be edited and deleted by another member (EN-11)`() {
+        seed()
+        val rent = SeriesId.parse(id(20))
+        val first = EntryDate.parse("2026-10-01")
+        val segment = Segment(Interval.MonthlyOn(setOf(1)), Mode.AUTOMATIC, Template.of(dinner()))
+        val note = CommentId.parse(id(30))
+        groups.append(
+            trip,
+            listOf(
+                Event.SeriesCreated(eventId(), anna.id, at, rent, first, segment),
+                Event.CommentCreated(
+                    eventId(),
+                    ben.id,
+                    at,
+                    NewComment(note, Commented.Occurrence(rent, first), "Paid late"),
+                ),
+            ),
+            today,
+        )
+        show(EntryId.occurrence(rent, first))
+        waitForText("Paid late")
+        // Ben benefits from the occurrence, and wrote the comment.
+        assertEquals(2, compose.onAllNodesWithText("Ben").fetchSemanticsNodes().size)
+
+        val commentMenu =
+            hasContentDescription("More options") and hasAnyAncestor(hasScrollAction())
+        compose.onNode(commentMenu).performScrollTo().performClick()
+        compose.onNodeWithText("Edit").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Paid on time")
+        compose.onNodeWithText("Save").performClick()
+        waitForText("Paid on time")
+        assertTrue(assertNotNull(groups.load(trip)).comments.getValue(note).edited)
+
+        compose.onNode(commentMenu).performScrollTo().performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Paid on time").fetchSemanticsNodes().isEmpty()
+        }
+        assertTrue(assertNotNull(groups.load(trip)).comments.isEmpty())
+    }
+
+    @Test
+    fun `an attachment held on the device opens in another app under its own name (EN-11)`() {
+        seed(dinner())
+        val kept = files.of(trip).keep(unsend = false) { it.write("Brot 3,20".toByteArray()) }
+        val receipt = Attachment(kept.name, "receipt.txt", "text/plain", kept.size)
+        groups.append(
+            trip,
+            listOf(
+                Event.CommentCreated(
+                    eventId(),
+                    anna.id,
+                    at,
+                    NewComment(
+                        CommentId.parse(id(30)),
+                        Commented.Entry(entryId),
+                        "",
+                        listOf(receipt),
+                    ),
+                )
+            ),
+            today,
+        )
+        show()
+        waitForText("receipt.txt")
+        compose.onNodeWithText("receipt.txt").performScrollTo().performClick()
+
+        val application = shadowOf(RuntimeEnvironment.getApplication())
+        compose.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            application.peekNextStartedActivity() != null
+        }
+        val opened = application.nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, opened.action)
+        assertEquals("text/plain", opened.type)
+        assertEquals("receipt.txt", opened.data?.getQueryParameter("name"))
     }
 
     @Test

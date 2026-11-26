@@ -51,6 +51,16 @@
         <receiver
             android:name=".work.NotificationReceiver"
             android:exported="false" />
+        <!-- An attachment opened in another app, read only for as long as it is granted (EN-11). -->
+        <provider
+            android:name=".AttachmentProvider"
+            android:authorities="${applicationId}.attachments"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/attachment_paths" />
+        </provider>
         <!-- WorkManager starts on demand, with the application's configuration. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

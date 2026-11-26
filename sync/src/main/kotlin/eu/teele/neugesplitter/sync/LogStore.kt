@@ -1,5 +1,7 @@
 package eu.teele.neugesplitter.sync
 
+import eu.teele.neugesplitter.domain.value.AttachmentName
+import java.io.File
 import java.io.IOException
 
 /**
@@ -19,6 +21,16 @@ interface LogStore {
 
     /** Creates the backend check's `probe` unless it exists (format-spec 2, BE-7). */
     suspend fun createProbe(): Write
+
+    /** Stores [file] as attachment [name] unless one is there already (format-spec 9). */
+    suspend fun putAttachment(name: AttachmentName, file: File): Write
+
+    /**
+     * Attachment [name] exactly as stored, onto [into]; false when there is none.
+     *
+     * @throws StoreException.Failed if it is more than [limit] bytes.
+     */
+    suspend fun getAttachment(name: AttachmentName, into: File, limit: Long): Boolean
 }
 
 /** What a create-if-absent did. Losing is an answer, not a failure (TR-30). */

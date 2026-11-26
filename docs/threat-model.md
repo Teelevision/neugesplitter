@@ -183,10 +183,9 @@ out is the same: rebuild at a fresh location.
 
 ### TM-6 Attachments are attacker-controlled bytes fed to an image decoder
 
-EN-11 is `Later`, so nothing is built yet. Platform image decoders are a
-recurring source of memory-corruption vulnerabilities, and here the input
-arrives automatically from shared storage rather than from a file the user
-chose.
+Platform image decoders are a recurring source of memory-corruption
+vulnerabilities, and a preview is decoded as soon as its comment is shown,
+without the user choosing to open anything.
 
 Accepted. An attachment comes from somebody who already holds the credentials
 and can do far worse with an event, and content addressing (format-spec

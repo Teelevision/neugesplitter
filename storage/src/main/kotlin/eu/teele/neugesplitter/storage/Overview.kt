@@ -43,6 +43,7 @@ data class Overview(
  * @property edited whether it was changed after it was created (HI-4).
  * @property unseen whether another installation changed it and that has not been seen yet (HI-5).
  * @property unsynced whether a change to it is not on the group's backend yet (SY-16).
+ * @property commented whether it has comments (EN-11).
  */
 data class ListedEntry(
     val id: EntryId,
@@ -60,6 +61,7 @@ data class ListedEntry(
     val categoryEmoji: String? = null,
     val categoryId: CategoryId? = null,
     val unsynced: Boolean = false,
+    val commented: Boolean = false,
 )
 
 /**

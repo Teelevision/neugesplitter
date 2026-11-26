@@ -1,5 +1,7 @@
 package eu.teele.neugesplitter.sync
 
+import eu.teele.neugesplitter.domain.value.AttachmentName
+import java.io.File
 import java.io.IOException
 
 /**
@@ -35,6 +37,17 @@ class BucketStore(
     }
 
     override suspend fun createProbe(): Write = create("probe", ByteArray(0))
+
+    override suspend fun putAttachment(name: AttachmentName, file: File): Write =
+        create("attachments/${name.hex}", file.readBytes())
+
+    override suspend fun getAttachment(name: AttachmentName, into: File, limit: Long): Boolean {
+        reach()
+        val bytes = objects["attachments/${name.hex}"] ?: return false
+        if (bytes.size > limit) throw StoreException.Failed("more than $limit bytes")
+        into.writeBytes(bytes)
+        return true
+    }
 
     private fun create(key: String, bytes: ByteArray): Write {
         reach()

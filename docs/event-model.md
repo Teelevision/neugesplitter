@@ -342,17 +342,23 @@ relative to each other, which is harmless because balances are a sum.
 ## 7. Attachments
 
 An attachment (EN-11) is a blob under `attachments/`, named by the hash of its
-bytes, referenced from an entry by that name. Content addressing gives three
+bytes, referenced from a comment by that name. Content addressing gives three
 things for nothing: the same receipt attached twice is stored once, a truncated
 download is detectable in an unencrypted group where no authentication tag
 exists, and re-uploading after an interrupted attempt is harmless because the
 second write produces the same key.
 
 The blob must be uploaded **before** the event that references it. The reverse
-order leaves a window in which every other installation sees an entry pointing
+order leaves a window in which every other installation sees a comment pointing
 at an attachment that does not exist, and no amount of retrying on their side
 would fix it. In that order a reference always resolves, and no installation
 needs a notion of an attachment that has not arrived yet.
+
+A comment is an event of its own rather than a field of its entry, so that two
+members commenting at once both keep theirs, and so that an occurrence, which
+has no entry until somebody changes it, can carry one too. Files are fetched
+only when somebody opens them, previews only when shown, each no larger than its
+event says, so a group with many photos costs a new member nothing up front.
 
 ## 8. Encoding, and what happens to what we do not recognise
 

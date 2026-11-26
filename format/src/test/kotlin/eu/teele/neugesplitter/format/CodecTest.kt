@@ -13,6 +13,7 @@ import eu.teele.neugesplitter.domain.event.GroupDetails
 import eu.teele.neugesplitter.domain.group.Group
 import eu.teele.neugesplitter.domain.recurrence.Interval
 import eu.teele.neugesplitter.domain.value.CategoryId
+import eu.teele.neugesplitter.domain.value.CommentId
 import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.domain.value.EntryId
 import eu.teele.neugesplitter.domain.value.EventId
@@ -124,12 +125,46 @@ class CodecTest {
                             "payers" to payers,
                             "beneficiaries" to beneficiaries,
                             "note" to note,
-                            "attachments" to attachments,
                         )
                     }
                 assertEquals(expected, written(event).getValue("entry").jsonObject.keys)
             }
         }
+    }
+
+    @Test
+    fun `a comment update names exactly the fields that changed (EN-11, TR-47)`() {
+        runBlocking {
+            checkAll(arbCommentChanges) { changes ->
+                val event =
+                    Event.CommentUpdated(
+                        EventId.parse("%032x".format(1)),
+                        anna,
+                        Instant.EPOCH,
+                        CommentId.parse("c0".repeat(16)),
+                        changes,
+                    )
+                val expected = named("text" to changes.text, "attachments" to changes.attachments)
+                assertEquals(expected, written(event).getValue("comment").jsonObject.keys)
+            }
+        }
+    }
+
+    @Test
+    fun `a comment is on an entry or on a series' due date, never both (EN-11)`() {
+        fun read(on: String) =
+            EventJson.read(
+                """{"id":"${"01".repeat(16)}","type":"comment.created","by":"${anna.hex}",""" +
+                    """"at":"2026-08-31T18:04:11Z","comment":{"id":"${"c0".repeat(16)}",""" +
+                    """$on,"text":"Receipt"}}"""
+            )
+        val entry = """"entry":"${"e1".repeat(16)}""""
+        val occurrence = """"series":"${RENT.hex}","due":"2026-08-31""""
+        read(entry)
+        read(occurrence)
+        assertFailsWith<Malformed> { read("$entry,$occurrence") }
+        assertFailsWith<Malformed> { read(""""series":"${RENT.hex}"""") }
+        assertFailsWith<Malformed> { read(""""other":1""") }
     }
 
     @Test

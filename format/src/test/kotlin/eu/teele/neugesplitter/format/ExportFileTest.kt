@@ -5,6 +5,7 @@ import eu.teele.neugesplitter.domain.GROUP
 import eu.teele.neugesplitter.domain.Log
 import eu.teele.neugesplitter.domain.Malformed
 import eu.teele.neugesplitter.domain.event.Event
+import eu.teele.neugesplitter.domain.value.AttachmentName
 import eu.teele.neugesplitter.domain.value.GroupId
 import eu.teele.neugesplitter.format.crypto.WrongPassphrase
 import eu.teele.neugesplitter.format.export.ExportFile
@@ -14,7 +15,10 @@ import eu.teele.neugesplitter.format.json.EventJson
 import eu.teele.neugesplitter.format.json.Limits
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import kotlin.io.path.createTempFile
+import kotlin.random.Random
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -97,6 +101,35 @@ class ExportFileTest {
         assertEquals(texts, read(bytes, passphrase).single().events)
         assertFailsWith<Locked> { read(bytes) }
         assertFailsWith<WrongPassphrase> { read(bytes, "wrong".toCharArray()) }
+    }
+
+    @Test
+    fun `attachments go along, larger than any log object, encrypted with the rest (EN-11)`() {
+        val passphrase = "correct horse battery staple".toCharArray()
+        val name = AttachmentName.parse("ab".repeat(32))
+        val content = Random(11).nextBytes(Limits.SIZE + 1)
+        val file = createTempFile("attachment").toFile().apply { writeBytes(content) }
+        val bytes =
+            ByteArrayOutputStream()
+                .also {
+                    ExportFile.write(
+                        listOf(ExportedGroup(GROUP, texts)),
+                        it,
+                        passphrase.copyOf(),
+                        mapOf(name to file),
+                    )
+                }
+                .toByteArray()
+        assertEquals("attachments/${name.hex}", entries(bytes, passphrase).last().first)
+        assertTrue(entries(bytes, passphrase).all { it.second == EncryptionMethod.AES })
+
+        val read = mutableMapOf<AttachmentName, ByteArray>()
+        val groups =
+            ExportFile.read(ByteArrayInputStream(bytes), passphrase) { attached, stream ->
+                read[attached] = stream.readBytes()
+            }
+        assertEquals(texts, groups.single().events)
+        assertContentEquals(content, read.getValue(name))
     }
 
     @Test

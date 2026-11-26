@@ -1,6 +1,7 @@
 package eu.teele.neugesplitter.format.export
 
 import eu.teele.neugesplitter.domain.Malformed
+import eu.teele.neugesplitter.domain.value.AttachmentName
 import eu.teele.neugesplitter.domain.value.GroupId
 import eu.teele.neugesplitter.format.Unsupported
 import eu.teele.neugesplitter.format.crypto.WrongPassphrase
@@ -11,6 +12,7 @@ import eu.teele.neugesplitter.format.json.integer
 import eu.teele.neugesplitter.format.json.required
 import eu.teele.neugesplitter.format.json.restricted
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.serialization.json.Json
@@ -50,14 +52,23 @@ object ExportFile {
     private const val VERSION_FIELD = "neugesplitter-export"
     private const val EVENTS_FIELD = "events"
     private val BATCH = Regex("groups/([0-9a-f]{32})/events/([0-9]{4,9})\\.json")
+    private val ATTACHMENT = Regex("attachments/([0-9a-f]{64})")
     private val HEAD = """{"neugesplitter":${LogObject.VERSION},"events":[""".encodeToByteArray()
     private val TAIL = "]}".encodeToByteArray()
 
-    /** Writes [groups] to [out], encrypted with [passphrase] if there is one. */
-    fun write(groups: List<ExportedGroup>, out: OutputStream, passphrase: CharArray? = null) {
+    /**
+     * Writes [groups] to [out], with the [attachments] they name, encrypted with [passphrase] if
+     * there is one.
+     */
+    fun write(
+        groups: List<ExportedGroup>,
+        out: OutputStream,
+        passphrase: CharArray? = null,
+        attachments: Map<AttachmentName, File> = emptyMap(),
+    ) {
         val zip = if (passphrase == null) ZipOutputStream(out) else ZipOutputStream(out, passphrase)
         zip.use {
-            fun entry(name: String, bytes: ByteArray) {
+            fun entry(name: String, write: (OutputStream) -> Unit) {
                 val parameters =
                     ZipParameters().apply {
                         fileNameInZip = name
@@ -69,13 +80,20 @@ object ExportFile {
                         }
                     }
                 zip.putNextEntry(parameters)
-                zip.write(bytes)
+                write(zip)
                 zip.closeEntry()
             }
-            entry(MANIFEST, """{"$VERSION_FIELD":$VERSION}""".encodeToByteArray())
+            entry(MANIFEST) { it.write("""{"$VERSION_FIELD":$VERSION}""".encodeToByteArray()) }
             for (group in groups) {
                 batches(group.events).forEachIndexed { index, batch ->
-                    entry("groups/${group.id.hex}/events/%04d.json".format(index + 1), batch)
+                    entry("groups/${group.id.hex}/events/%04d.json".format(index + 1)) {
+                        it.write(batch)
+                    }
+                }
+            }
+            for ((name, file) in attachments.toSortedMap()) {
+                entry("attachments/${name.hex}") { out ->
+                    file.inputStream().use { it.copyTo(out) }
                 }
             }
         }
@@ -109,13 +127,19 @@ object ExportFile {
     /**
      * The groups in the export file [input], in the order it holds them. Each group's events are
      * checked against the JSON rules and limits, not against each other; that is the importer's.
+     * Each attachment is handed to [attachment] as it is read, unchecked and not counted against
+     * [TOTAL]; the stream is the file's, to be read and not closed.
      *
      * @throws Locked if the file is encrypted and [passphrase] is null.
      * @throws WrongPassphrase if [passphrase] does not open it.
      * @throws Malformed if it is no export file, or breaks a rule of this one.
      * @throws Unsupported if a later version wrote it.
      */
-    fun read(input: InputStream, passphrase: CharArray? = null): List<ExportedGroup> {
+    fun read(
+        input: InputStream,
+        passphrase: CharArray? = null,
+        attachment: (AttachmentName, InputStream) -> Unit = { _, _ -> },
+    ): List<ExportedGroup> {
         val batches = linkedMapOf<GroupId, MutableMap<Int, List<String>>>()
         var total = 0L
         try {
@@ -128,6 +152,11 @@ object ExportFile {
                         if (name != MANIFEST) throw Malformed("no export file: no manifest first")
                         manifest(entry(zip))
                         first = false
+                        continue
+                    }
+                    val attached = ATTACHMENT.matchEntire(name)
+                    if (attached != null) {
+                        attachment(AttachmentName.parse(attached.groupValues[1]), zip)
                         continue
                     }
                     val match = BATCH.matchEntire(name) ?: continue

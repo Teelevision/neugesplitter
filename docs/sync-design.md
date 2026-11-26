@@ -48,7 +48,7 @@ produces. The backend computes nothing.
     0000000            the root object; also identifies the location
     0000134            one object, one batch of events, written once
   attachments/
-    <attachment-id>    opaque blobs, referenced by events
+    <sha-256>          files, named by their plaintext's hash, referenced by comments
   probe                left by the backend test (section 4)
 ```
 
@@ -65,6 +65,13 @@ hedge against this app disappearing as much as a convenience. `log/0000000` says
 which of the two a location holds: an encrypted group's is itself an age file,
 holding the key the rest is encrypted to (section 9). That is all the structure
 there is.
+
+**Attachments travel apart from the log.** A file attached to a comment is kept
+on the device as it is chosen, marked to go up, and goes up before the log
+object naming it, in every pass, until it has; a group not shared holds them
+until it is (format-spec 9). Nothing fetches them during a pass: a file is
+fetched when somebody opens it, a preview when it is shown, each refused past
+the size its comment gives, and kept on the device from then on.
 
 ## 4. Writing
 

@@ -96,6 +96,13 @@ internal class Projection(private val driver: SqlDriver, private val queries: Pr
         for ((member, exact) in after.balances(today)) {
             queries.putBalance(group, member.hex, exact.units, settled.getValue(member).units)
         }
+
+        if (before?.comments != after.comments) {
+            queries.dropCommented(group)
+            for ((entry, count) in after.comments.values.groupingBy { it.on.entry }.eachCount()) {
+                queries.putCommented(group, entry.hex, count.toLong())
+            }
+        }
     }
 
     /** Drops every derived table and creates it again, empty and in its current shape (TR-18b). */
@@ -161,11 +168,20 @@ internal class Projection(private val driver: SqlDriver, private val queries: Pr
          * reaches an installed database: the next start discards the projection and rebuilds it
          * before anything is read (TR-18b).
          */
-        const val VERSION: Long = 3
+        const val VERSION: Long = 4
 
         /** The derived tables of architecture.md 5; every other table is a source of truth. */
         val TABLES =
-            listOf("group_row", "member", "category", "entry", "side", "occurrence", "balance")
+            listOf(
+                "group_row",
+                "member",
+                "category",
+                "entry",
+                "side",
+                "occurrence",
+                "balance",
+                "commented",
+            )
     }
 }
 

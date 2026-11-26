@@ -379,6 +379,7 @@ class GroupRepository(private val driver: SqlDriver) {
                             edited = row.edited != 0L,
                             unseen = row.unseen,
                             unsynced = id in waiting,
+                            commented = row.commented,
                             categoryEmoji = row.emoji,
                             categoryId =
                                 row.category?.takeIf { row.emoji != null }?.let(CategoryId::parse),
@@ -672,12 +673,13 @@ class GroupRepository(private val driver: SqlDriver) {
     }
 }
 
-/** The entry [this] changes, if it changes one (HI-6). */
+/** The entry [this] changes, if it changes one, or comments on it (HI-6, EN-11). */
 internal fun Event.entry(): EntryId? =
     when (this) {
         is Event.EntryCreated -> entry.id
         is Event.EntryUpdated -> target
         is Event.EntryDeleted -> target
+        is Event.CommentCreated -> comment.on.entry
         else -> null
     }
 

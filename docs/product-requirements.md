@@ -218,9 +218,12 @@ over as a QR code (BE-18).
 - **EN-9** (Core): A user MUST be able to edit and delete any entry (see GR-10).
 - **EN-10** (Later): A user MUST be able to assign a category to an entry, and
   MUST be able to manage the category list per group.
-- **EN-11** (Later): A user MUST be able to attach a note and one or more images
-  (e.g. a receipt photo) to an entry. Attachments are stored on the group's
-  backend alongside its entries.
+- **EN-11** (Later): A user MUST be able to comment on an entry or an
+  occurrence, not on a whole series: unformatted text, any files, or both, shown
+  oldest first with who wrote it and when. Any member MAY edit or delete any
+  comment. An entry with comments MUST be marked in the entry list. Files are
+  stored on the group's backend alongside its entries and fetched only when
+  opened; images are shown in the app, other files open in another app.
 - **EN-12** (Core): The entry list MUST be searchable and filterable: by a part
   of the description, an amount range, the type, payers, beneficiaries and a
   date range, each optional and each range open at either end. It matches single

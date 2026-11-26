@@ -1,6 +1,8 @@
 package eu.teele.neugesplitter.domain.history
 
 import eu.teele.neugesplitter.domain.category.Category as CategoryContent
+import eu.teele.neugesplitter.domain.comment.Comment as CommentContent
+import eu.teele.neugesplitter.domain.comment.Commented
 import eu.teele.neugesplitter.domain.entry.Entry as Content
 import eu.teele.neugesplitter.domain.event.Change
 import eu.teele.neugesplitter.domain.event.Event
@@ -82,6 +84,16 @@ sealed interface TodoChange {
     data object Deleted : TodoChange
 }
 
+/** What one event did to a comment (EN-11). */
+sealed interface CommentChange {
+    data class Written(val after: CommentContent) : CommentChange
+
+    /** It was [before] and became [after], restored if it was deleted. */
+    data class Edited(val before: CommentContent, val after: CommentContent) : CommentChange
+
+    data class Deleted(val before: CommentContent) : CommentChange
+}
+
 /** What one event did to several todos at once (TD-3, TD-5). */
 enum class TodosChange {
     MOVED,
@@ -158,6 +170,10 @@ sealed interface Happened {
 
     /** The todos that said [descriptions] then underwent [change], once each in that order. */
     data class Todos(val change: TodosChange, val descriptions: List<String>) : Happened
+
+    /** A comment on [entry], which said [description] then, underwent [change] (EN-11). */
+    data class Comment(val entry: EntryId, val description: String, val change: CommentChange) :
+        Happened
 }
 
 /** The series [this] concerns, if any. */
@@ -404,10 +420,34 @@ fun history(events: List<Event>): List<Happening> {
                 is Event.TodoCompleted -> before.todos(TodosChange.COMPLETED, event.targets)
                 is Event.TodoReopened -> before.todos(TodosChange.REOPENED, event.targets)
                 is Event.TodoDeleted -> before.happened(event.target, TodoChange.Deleted)
+                is Event.CommentCreated -> {
+                    val after = group.comments.getValue(event.comment.id)
+                    group.commented(after, CommentChange.Written(after))
+                }
+                is Event.CommentUpdated -> {
+                    val was = before.comments[event.target] ?: before.uncommented[event.target]
+                    val after = group.comments.getValue(event.target)
+                    group.commented(after, CommentChange.Edited(was!!, after))
+                }
+                is Event.CommentDeleted ->
+                    before.comments[event.target]?.let {
+                        group.commented(it, CommentChange.Deleted(it))
+                    }
             }
         if (happened != null) history += Happening(happened, event.by, event.at, event.id)
     }
     return history
+}
+
+/** [change] to [comment], with what it is on described as it is now. */
+private fun Group.commented(comment: CommentContent, change: CommentChange): Happened.Comment {
+    val description =
+        when (val on = comment.on) {
+            is Commented.Entry -> (entries[on.entry] ?: deleted.getValue(on.entry)).description
+            is Commented.Occurrence ->
+                series[on.series]?.produced(on.due)?.description ?: described(on.series, on.due)
+        }
+    return Happened.Comment(comment.on.entry, description, change)
 }
 
 /** [change] to [series], described as it was on [on], or as it last was without one. */

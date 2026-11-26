@@ -1,5 +1,8 @@
 package eu.teele.neugesplitter.domain
 
+import eu.teele.neugesplitter.domain.comment.Attachment
+import eu.teele.neugesplitter.domain.comment.CommentChanges
+import eu.teele.neugesplitter.domain.comment.NewComment
 import eu.teele.neugesplitter.domain.entry.Entry
 import eu.teele.neugesplitter.domain.entry.Kind
 import eu.teele.neugesplitter.domain.entry.Side
@@ -17,6 +20,8 @@ import eu.teele.neugesplitter.domain.recurrence.Template
 import eu.teele.neugesplitter.domain.todo.Todo
 import eu.teele.neugesplitter.domain.todo.TodoMove
 import eu.teele.neugesplitter.domain.value.Amount
+import eu.teele.neugesplitter.domain.value.AttachmentName
+import eu.teele.neugesplitter.domain.value.CommentId
 import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.domain.value.EntryId
 import eu.teele.neugesplitter.domain.value.EventId
@@ -40,6 +45,13 @@ val RENT: SeriesId = SeriesId.parse("%032x".format(0x5e1))
 fun todoId(n: Int): TodoId = TodoId.parse("%032x".format(0x7000 + n))
 
 fun todo(n: Int, description: String = "Todo $n"): Todo = Todo(todoId(n), description)
+
+fun commentId(n: Int): CommentId = CommentId.parse("%032x".format(0xc000 + n))
+
+fun attachmentName(n: Int): AttachmentName = AttachmentName.parse("%064x".format(0xa000 + n))
+
+fun attachment(n: Int, preview: AttachmentName? = null): Attachment =
+    Attachment(attachmentName(n), "file-$n.pdf", "application/pdf", 1000L + n, preview)
 
 fun date(text: String): EntryDate = EntryDate.parse(text)
 
@@ -180,6 +192,16 @@ class Log(private val by: MemberId = ANNA, private val group: GroupId = GROUP) {
     }
 
     fun delete(target: TodoId) = apply { events += Event.TodoDeleted(id(), by, AT, target) }
+
+    fun comment(comment: NewComment, at: Instant = AT, by: MemberId = this.by) = apply {
+        events += Event.CommentCreated(id(), by, at, comment)
+    }
+
+    fun update(target: CommentId, changes: CommentChanges) = apply {
+        events += Event.CommentUpdated(id(), by, AT, target, changes)
+    }
+
+    fun delete(target: CommentId) = apply { events += Event.CommentDeleted(id(), by, AT, target) }
 
     fun replay(): Group = Group.replay(events)
 }

@@ -3,6 +3,9 @@ package eu.teele.neugesplitter.format.crypto
 import eu.teele.neugesplitter.domain.Malformed
 import eu.teele.neugesplitter.format.Unsupported
 import java.io.ByteArrayOutputStream
+import java.io.FilterOutputStream
+import java.io.InputStream
+import java.io.OutputStream
 import java.nio.CharBuffer
 import java.text.Normalizer
 import kage.Age
@@ -76,6 +79,31 @@ class KageCodec : AgeCodec {
         ByteArrayOutputStream()
             .also { Age.decryptStream(listOf(identity), file.inputStream(), it) }
             .toByteArray()
+
+    override fun encrypt(key: GroupKey, plain: InputStream, sealed: OutputStream) {
+        val recipient = X25519Identity.decode(key.identity).recipient()
+        // kage closes what it writes to, which is the caller's to close.
+        val unclosed =
+            object : FilterOutputStream(sealed) {
+                override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+
+                override fun close() = flush()
+            }
+        Age.encryptStream(listOf(recipient), unclosed).use { plain.copyTo(it) }
+    }
+
+    override fun decrypt(key: GroupKey, sealed: InputStream, plain: OutputStream) {
+        val input = sealed.buffered()
+        input.mark(BINARY.size)
+        val start = input.readNBytes(BINARY.size)
+        if (!start.startsWith(BINARY)) throw Malformed("an attachment is not a binary age file")
+        input.reset()
+        try {
+            Age.decryptStream(listOf(X25519Identity.decode(key.identity)), input, plain)
+        } catch (_: Exception) {
+            throw Malformed("an attachment does not open with the group's key")
+        }
+    }
 
     /** Tells a wrong passphrase apart from a broken file, which kage reports alike. */
     private class Passphrase(password: ByteArray) : Identity {

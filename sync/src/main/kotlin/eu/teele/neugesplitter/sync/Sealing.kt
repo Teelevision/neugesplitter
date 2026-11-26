@@ -7,6 +7,8 @@ import eu.teele.neugesplitter.format.crypto.AgeCodec
 import eu.teele.neugesplitter.format.crypto.GroupKey
 import eu.teele.neugesplitter.format.json.LogObject
 import eu.teele.neugesplitter.format.json.Received
+import java.io.InputStream
+import java.io.OutputStream
 
 /** How a group's objects are stored: as their payload, or encrypted to its key (format-spec 5). */
 sealed interface Sealing {
@@ -30,6 +32,12 @@ sealed interface Sealing {
      */
     fun read(stored: ByteArray, previous: Retained?): Received
 
+    /** What is stored for the attachment read from [plain], onto [sealed] (format-spec 5.2). */
+    fun seal(plain: InputStream, sealed: OutputStream)
+
+    /** The attachment stored as [sealed], onto [plain]. @throws Malformed if it does not open. */
+    fun open(sealed: InputStream, plain: OutputStream)
+
     data object Plain : Sealing {
 
         override fun seal(payload: ByteArray): ByteArray = payload
@@ -38,11 +46,25 @@ sealed interface Sealing {
 
         override fun read(stored: ByteArray, previous: Retained?): Received =
             LogObject.receive(stored)
+
+        override fun seal(plain: InputStream, sealed: OutputStream) {
+            plain.copyTo(sealed)
+        }
+
+        override fun open(sealed: InputStream, plain: OutputStream) {
+            sealed.copyTo(plain)
+        }
     }
 
     class Encrypted(private val codec: AgeCodec, private val key: GroupKey) : Sealing {
 
         override fun seal(payload: ByteArray): ByteArray = codec.encrypt(key, payload)
+
+        override fun seal(plain: InputStream, sealed: OutputStream) =
+            codec.encrypt(key, plain, sealed)
+
+        override fun open(sealed: InputStream, plain: OutputStream) =
+            codec.decrypt(key, sealed, plain)
 
         override fun link(previous: Retained?): Link = key.chain.link(payload(previous))
 

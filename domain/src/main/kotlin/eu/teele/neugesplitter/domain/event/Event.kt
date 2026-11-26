@@ -1,6 +1,8 @@
 package eu.teele.neugesplitter.domain.event
 
 import eu.teele.neugesplitter.domain.category.Category
+import eu.teele.neugesplitter.domain.comment.CommentChanges
+import eu.teele.neugesplitter.domain.comment.NewComment
 import eu.teele.neugesplitter.domain.entry.Entry
 import eu.teele.neugesplitter.domain.entry.Kind
 import eu.teele.neugesplitter.domain.entry.Side
@@ -10,9 +12,9 @@ import eu.teele.neugesplitter.domain.recurrence.Template
 import eu.teele.neugesplitter.domain.todo.Todo
 import eu.teele.neugesplitter.domain.todo.TodoMove
 import eu.teele.neugesplitter.domain.value.Amount
-import eu.teele.neugesplitter.domain.value.AttachmentName
 import eu.teele.neugesplitter.domain.value.CategoryId
 import eu.teele.neugesplitter.domain.value.Colour
+import eu.teele.neugesplitter.domain.value.CommentId
 import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.domain.value.EntryId
 import eu.teele.neugesplitter.domain.value.EventId
@@ -56,7 +58,6 @@ data class EntryChanges(
     val payers: Change<Side> = Change.Unchanged,
     val beneficiaries: Change<Side> = Change.Unchanged,
     val note: Change<String?> = Change.Unchanged,
-    val attachments: Change<List<AttachmentName>?> = Change.Unchanged,
     val categoryId: Change<CategoryId?> = Change.Unchanged,
 ) {
     /** True if this names no field, and so would change nothing. */
@@ -77,7 +78,6 @@ data class EntryChanges(
                 payers = change(before.payers, after.payers),
                 beneficiaries = change(before.beneficiaries, after.beneficiaries),
                 note = change(before.note, after.note),
-                attachments = change(before.attachments, after.attachments),
                 categoryId = change(before.categoryId, after.categoryId),
             )
         }
@@ -405,5 +405,34 @@ sealed interface Event {
         val target: TodoId,
     ) : Event {
         override val type = "todo.deleted"
+    }
+
+    /** Comments on an entry or an occurrence; its [at] is the comment's date (EN-11). */
+    data class CommentCreated(
+        override val id: EventId,
+        override val by: MemberId,
+        override val at: Instant,
+        val comment: NewComment,
+    ) : Event {
+        override val type = "comment.created"
+    }
+
+    data class CommentUpdated(
+        override val id: EventId,
+        override val by: MemberId,
+        override val at: Instant,
+        val target: CommentId,
+        val comment: CommentChanges,
+    ) : Event {
+        override val type = "comment.updated"
+    }
+
+    data class CommentDeleted(
+        override val id: EventId,
+        override val by: MemberId,
+        override val at: Instant,
+        val target: CommentId,
+    ) : Event {
+        override val type = "comment.deleted"
     }
 }

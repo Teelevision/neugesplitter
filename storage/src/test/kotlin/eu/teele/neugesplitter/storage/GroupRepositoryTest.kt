@@ -11,6 +11,9 @@ import eu.teele.neugesplitter.domain.Malformed
 import eu.teele.neugesplitter.domain.RENT
 import eu.teele.neugesplitter.domain.TODAY
 import eu.teele.neugesplitter.domain.category.defaultCategories
+import eu.teele.neugesplitter.domain.comment.Commented
+import eu.teele.neugesplitter.domain.comment.NewComment
+import eu.teele.neugesplitter.domain.commentId
 import eu.teele.neugesplitter.domain.date
 import eu.teele.neugesplitter.domain.entry
 import eu.teele.neugesplitter.domain.entry.Kind
@@ -444,6 +447,27 @@ class GroupRepositoryTest {
         val overview = assertNotNull(runBlocking { groups.overview(trip, { TODAY }).first() })
 
         assertNull(overview.entries.single().own)
+    }
+
+    @Test
+    fun `an entry with comments is marked in the list until its last is deleted (EN-11)`() {
+        val log =
+            Log(BEN, trip)
+                .create("Wochenende")
+                .add(BEN, "Ben")
+                .record(entry(1, euros(30), equal(listOf(BEN)), equal(listOf(BEN))))
+        groups.create(log.events(), TODAY)
+        val commented = {
+            runBlocking { groups.overview(trip, { TODAY }).first() }!!.entries.single().commented
+        }
+        assertFalse(commented())
+
+        val note = log.comment(NewComment(commentId(1), Commented.Entry(entryId(1)), "Quittung"))
+        groups.append(trip, note.events().takeLast(1), TODAY)
+        assertTrue(commented())
+
+        groups.append(trip, note.delete(commentId(1)).events().takeLast(1), TODAY)
+        assertFalse(commented())
     }
 
     @Test

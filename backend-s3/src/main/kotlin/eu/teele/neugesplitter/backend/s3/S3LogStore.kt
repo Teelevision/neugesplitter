@@ -1,9 +1,11 @@
 package eu.teele.neugesplitter.backend.s3
 
+import eu.teele.neugesplitter.domain.value.AttachmentName
 import eu.teele.neugesplitter.sync.LogStore
 import eu.teele.neugesplitter.sync.ObjectNumber
 import eu.teele.neugesplitter.sync.StoreException
 import eu.teele.neugesplitter.sync.Write
+import java.io.File
 import java.io.IOException
 import java.time.Clock
 import java.util.concurrent.TimeUnit
@@ -12,7 +14,12 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okio.buffer
+import okio.sink
+import okio.source
 import org.xml.sax.SAXException
 
 /**
@@ -80,6 +87,43 @@ internal constructor(
 
     override suspend fun createProbe(): Write = create("${location.keyPrefix}probe", PROBE)
 
+    override suspend fun putAttachment(name: AttachmentName, file: File): Write {
+        val hash = withContext(Dispatchers.IO) { SigV4.sha256(file) }
+        val answer =
+            call("PUT", attachment(name), body = FileBody(file), hash = hash, conditional = true)
+        return when (answer.status) {
+            200 -> Write.CREATED
+            412 -> Write.TAKEN
+            else -> fail(answer)
+        }
+    }
+
+    override suspend fun getAttachment(name: AttachmentName, into: File, limit: Long): Boolean {
+        val answer =
+            call("GET", attachment(name)) { response ->
+                if (response.code != 200) return@call null
+                val source = response.body.source()
+                into.sink().buffer().use { sink ->
+                    var total = 0L
+                    while (true) {
+                        val read = source.read(sink.buffer, SEGMENT)
+                        if (read < 0) break
+                        total += read
+                        if (total > limit) {
+                            throw StoreException.Failed("the backend sent more than $limit bytes")
+                        }
+                        sink.emitCompleteSegments()
+                    }
+                }
+                Answer(200, ByteArray(0))
+            }
+        return when {
+            answer.status == 200 -> true
+            answer.status == 404 && answer.error().code == "NoSuchKey" -> false
+            else -> fail(answer)
+        }
+    }
+
     private suspend fun create(key: String, bytes: ByteArray): Write {
         val answer = send("PUT", key, body = bytes, conditional = true)
         return when (answer.status) {
@@ -91,6 +135,9 @@ internal constructor(
 
     private fun log(number: ObjectNumber): String = "${location.keyPrefix}log/${number.name}"
 
+    private fun attachment(name: AttachmentName): String =
+        "${location.keyPrefix}attachments/${name.hex}"
+
     /** One signed request for [key], or for the bucket when there is none. */
     private suspend fun send(
         method: String,
@@ -98,7 +145,33 @@ internal constructor(
         parameters: List<Pair<String, String>> = emptyList(),
         body: ByteArray? = null,
         conditional: Boolean = false,
+    ): Answer =
+        call(
+            method,
+            key,
+            parameters,
+            body?.toRequestBody(),
+            SigV4.sha256(body ?: ByteArray(0)),
+            conditional,
+        )
+
+    /**
+     * [send] with [body] already hashed as [hash]; [streamed] may read a response itself, and
+     * returns null to leave it to the buffered reading.
+     */
+    private suspend fun call(
+        method: String,
+        key: String?,
+        parameters: List<Pair<String, String>> = emptyList(),
+        body: RequestBody? = null,
+        hash: String = SigV4.sha256(ByteArray(0)),
+        conditional: Boolean = false,
+        streamed: ((Response) -> Answer?)? = null,
     ): Answer {
+        // A file of any size takes as long as it takes; only the log is bounded in time.
+        fun OkHttpClient.untimed() =
+            if (streamed == null && body !is FileBody) this
+            else newBuilder().callTimeout(0, TimeUnit.SECONDS).build()
         val endpoint = location.endpoint
         val bucket = SigV4.encode(location.bucket)
         val encodedKey = key?.let { SigV4.encode(it, path = true) }
@@ -118,7 +191,7 @@ internal constructor(
         val headers = buildMap {
             put("host", hostHeader(url.host, url.port, url.scheme))
             put("x-amz-date", SigV4.stamp(clock.instant()))
-            put("x-amz-content-sha256", SigV4.sha256(body ?: ByteArray(0)))
+            put("x-amz-content-sha256", hash)
             if (conditional) put("if-none-match", "*")
         }
         val signed = Signed(method, path, query, headers, headers.getValue("x-amz-content-sha256"))
@@ -127,7 +200,7 @@ internal constructor(
         val request =
             Request.Builder()
                 .url(url)
-                .method(method, body?.toRequestBody())
+                .method(method, body)
                 .apply {
                     headers.forEach { (name, value) -> if (name != "host") header(name, value) }
                 }
@@ -136,7 +209,10 @@ internal constructor(
 
         return withContext(Dispatchers.IO) {
             try {
-                http.newCall(request).execute().use { response ->
+                http.untimed().newCall(request).execute().use { response ->
+                    streamed?.invoke(response)?.let {
+                        return@use it
+                    }
                     val source = response.body.source()
                     if (source.request(MAX_BODY + 1L)) {
                         throw StoreException.Failed("the backend sent more than $MAX_BODY bytes")
@@ -146,6 +222,16 @@ internal constructor(
             } catch (e: IOException) {
                 throw StoreException.Unreachable(e)
             }
+        }
+    }
+
+    private class FileBody(private val file: File) : RequestBody() {
+        override fun contentType() = null
+
+        override fun contentLength() = file.length()
+
+        override fun writeTo(sink: okio.BufferedSink) {
+            file.source().use { sink.writeAll(it) }
         }
     }
 
@@ -196,6 +282,8 @@ internal constructor(
     private companion object {
         /** Twice format-spec 2.2's limit, so that an age file around a limit-sized object fits. */
         const val MAX_BODY = 16 * 1024 * 1024
+
+        const val SEGMENT = 64 * 1024L
 
         val PROBE =
             "Left by Neugesplitter's backend check (BE-7). Nothing reads it.\n".toByteArray()

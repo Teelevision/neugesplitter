@@ -57,7 +57,10 @@ import java.util.Locale
 
 private val TABULAR = TextStyle(fontFeatureSettings = "tnum")
 
-/** What an entry is, who paid and who benefited, and each one's part (ui-design 5, HI-4). */
+/**
+ * What an entry is, who paid and who benefited, each one's part (ui-design 5, HI-4), and the
+ * comments on it (EN-11).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EntryDetailScreen(
@@ -128,7 +131,8 @@ fun EntryDetailScreen(
         }
     ) { padding ->
         if (detail != null) {
-            Content(detail, onSeries, Modifier.fillMaxSize().padding(padding))
+            Content(detail, onSeries, viewModel, Modifier.fillMaxSize().padding(padding))
+            CommentDialogs(viewModel)
         }
     }
 }
@@ -137,6 +141,7 @@ fun EntryDetailScreen(
 private fun Content(
     detail: Detail,
     onSeries: ((SeriesId) -> Unit)?,
+    viewModel: EntryDetailViewModel,
     modifier: Modifier = Modifier,
 ) {
     val locale = LocalConfiguration.current.locales[0]
@@ -235,6 +240,8 @@ private fun Content(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        HorizontalDivider()
+        Comments(viewModel, detail.comments, locale)
     }
 }
 

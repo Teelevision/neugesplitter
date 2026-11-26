@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Attachments are opened in other apps from where they are held (EN-11). -->
+<paths>
+    <files-path name="held" path="attachments/" />
+</paths>

@@ -10,6 +10,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import eu.teele.neugesplitter.domain.category.BuiltInCategory
+import eu.teele.neugesplitter.domain.comment.Attachment
+import eu.teele.neugesplitter.domain.comment.Commented
+import eu.teele.neugesplitter.domain.comment.NewComment
 import eu.teele.neugesplitter.domain.entry.Entry
 import eu.teele.neugesplitter.domain.entry.Kind
 import eu.teele.neugesplitter.domain.entry.Side
@@ -17,6 +20,7 @@ import eu.teele.neugesplitter.domain.event.Event
 import eu.teele.neugesplitter.domain.group.Group
 import eu.teele.neugesplitter.domain.group.Member
 import eu.teele.neugesplitter.domain.value.Amount
+import eu.teele.neugesplitter.domain.value.CommentId
 import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.domain.value.EntryId
 import eu.teele.neugesplitter.domain.value.EventId
@@ -25,9 +29,11 @@ import eu.teele.neugesplitter.domain.value.MemberId
 import eu.teele.neugesplitter.storage.Database
 import eu.teele.neugesplitter.storage.GroupRepository
 import eu.teele.neugesplitter.storage.settings.BackendSettings
+import eu.teele.neugesplitter.sync.AttachmentFiles
 import eu.teele.neugesplitter.ui.theme.NeugesplitterTheme
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.time.Instant
@@ -68,6 +74,10 @@ class ExportImportTest {
 
     private var done: List<GroupId>? = null
     private lateinit var importing: ImportViewModel
+
+    private val files by lazy {
+        AttachmentFiles(File(RuntimeEnvironment.getApplication().filesDir, "attachments"))
+    }
 
     /** Trip, shared, with Anna's dinner for both of them in it. */
     private fun seed() {
@@ -116,7 +126,10 @@ class ExportImportTest {
 
     /** Trip exported, with the passphrase it was encrypted with if [encrypted]. */
     private fun exported(encrypted: Boolean): Pair<ByteArray, String?> {
-        val viewModel = ExportViewModel(groups, listOf(trip), { today }, Locale.ENGLISH)
+        val viewModel =
+            ExportViewModel(groups, listOf(trip), { today }, Locale.ENGLISH) { id, name, _ ->
+                files.of(id).file(name)
+            }
         viewModel.encrypted(encrypted)
         if (encrypted) {
             viewModel.next()
@@ -138,6 +151,7 @@ class ExportImportTest {
                 { today },
                 { at },
                 "Correction",
+                files,
             )
         compose.setContent {
             NeugesplitterTheme { ImportScreen(importing, onClose = {}, onDone = { done = it }) }
@@ -165,6 +179,36 @@ class ExportImportTest {
         assertEquals(source.copy(id = copy), groups.load(copy))
         assertEquals(ben.id, groups.actingAs(copy))
         assertNull(groups.backends.settings(copy))
+    }
+
+    @Test
+    fun `the files comments name go along, and wait to go up with the imported group (EN-11)`() {
+        seed()
+        val kept = files.of(trip).keep(unsend = false) { it.write("Brot 3,20".toByteArray()) }
+        val receipt = Attachment(kept.name, "receipt.txt", "text/plain", kept.size)
+        val comment =
+            NewComment(
+                CommentId.parse(id(0x60)),
+                Commented.Entry(EntryId.parse(id(0x50))),
+                "",
+                listOf(receipt),
+            )
+        groups.append(
+            trip,
+            listOf(Event.CommentCreated(EventId.parse(id(0x160)), anna.id, at, comment)),
+            today,
+        )
+        show(exported(encrypted = false).first)
+        awaitText("Which groups do you want to import?")
+        click("Next")
+        awaitText("Who are you?")
+        click("Ben")
+        click("Import")
+        await { done != null }
+
+        val copy = files.of(done!!.single())
+        assertEquals("Brot 3,20", assertNotNull(copy.file(kept.name)).readText())
+        assertEquals(listOf(kept.name), copy.unsent())
     }
 
     @Test

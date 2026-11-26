@@ -178,18 +178,18 @@ at the next start, so every group on the device has somebody to act as (BE-6).
 
 ## 5. Local storage
 
-| Table              | Derived? | Notes                                                                       |
-| ------------------ | -------- | --------------------------------------------------------------------------- |
-| `event_row`        | no       | group, local order, canonical event JSON text, sync state, object link      |
-| `log_object`       | no       | group, number, batch id (none for a root object), exact bytes               |
-| `acting_as`        | no       | which member this installation writes into `by` (ID-3, format-spec 4.2)     |
-| `archive`          | no       | the groups archived on this installation (GR-13)                            |
-| `backend_settings` | no       | endpoint, bucket, prefix, region, addressing style, access key, sync timing |
-| `sync_state`       | no       | last successful sync, halt state and its reason, the last failure           |
-| `unseen`           | no       | the received events not seen yet on this installation (HI-5, HI-8)          |
-| `dismissal`        | no       | the entries whose tidy-up proposal the user declined on this device (TI-4)  |
-| `projection_state` | no       | the projection version the derived tables were built by (TR-18b)            |
-| everything else    | yes      | `group_row`, `member`, `entry`, `side`, `occurrence`, `balance`             |
+| Table              | Derived? | Notes                                                                        |
+| ------------------ | -------- | ---------------------------------------------------------------------------- |
+| `event_row`        | no       | group, local order, canonical event JSON text, sync state, object link       |
+| `log_object`       | no       | group, number, batch id (none for a root object), exact bytes                |
+| `acting_as`        | no       | which member this installation writes into `by` (ID-3, format-spec 4.2)      |
+| `archive`          | no       | the groups archived on this installation (GR-13)                             |
+| `backend_settings` | no       | endpoint, bucket, prefix, region, addressing style, access key, sync timing  |
+| `sync_state`       | no       | last successful sync, halt state and its reason, the last failure            |
+| `unseen`           | no       | the received events not seen yet on this installation (HI-5, HI-8)           |
+| `dismissal`        | no       | the entries whose tidy-up proposal the user declined on this device (TI-4)   |
+| `projection_state` | no       | the projection version the derived tables were built by (TR-18b)             |
+| everything else    | yes      | `group_row`, `member`, `entry`, `side`, `occurrence`, `balance`, `commented` |
 
 `group_row` is named so only because `GROUP` is an SQL keyword. Occurrences sit
 in `entry` like any other entry, and `occurrence` says which series and due date
@@ -219,6 +219,12 @@ Secrets are in a second database, `secrets.db`, whose one table `secret` holds
 each group's backend secret key, passphrase and unlocked key sealed with an AES
 key from the Android keystore (TR-25, TR-36). Being a file of its own is what
 lets backups leave it out (TR-37).
+
+Attachments (EN-11) are files, not rows: `files/attachments/<group>/<sha-256>`
+in plaintext, each with an `.unsent` marker beside it until it has gone up.
+`:sync`'s `AttachmentFiles` keeps them, and the app's `AttachmentProvider` hands
+one to another app under its own name and type, read only, for as long as it is
+granted. Deleting a group deletes its directory.
 
 ## 6. Lifecycle and threading
 

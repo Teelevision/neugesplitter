@@ -91,6 +91,14 @@ CREATE TABLE IF NOT EXISTS balance (
     PRIMARY KEY (group_id, member)
 );
 
+-- How many comments each entry or occurrence has, by its id in the entry list (EN-11).
+CREATE TABLE IF NOT EXISTS commented (
+    group_id TEXT NOT NULL,
+    entry TEXT NOT NULL,
+    comments INTEGER NOT NULL,
+    PRIMARY KEY (group_id, entry)
+);
+
 version:
 SELECT version
 FROM projection_state;
@@ -166,6 +174,14 @@ dropBalances:
 DELETE FROM balance
 WHERE group_id = ?;
 
+putCommented:
+INSERT INTO commented (group_id, entry, comments)
+VALUES (?, ?, ?);
+
+dropCommented:
+DELETE FROM commented
+WHERE group_id = ?;
+
 -- The overview's header (ui-design 4): the group, and the settled balance of the member this
 -- installation acts as in it (BA-7).
 heading:
@@ -182,7 +198,7 @@ WHERE g.id = ?;
 
 -- The overview's entries, newest first, one row per payer in the order they were entered: every
 -- entry that counts, with what the member this installation acts as paid of it and owes of it,
--- and whether a change to it has not been seen yet (HI-5).
+-- and whether a change to it has not been seen yet (HI-5), and whether it has comments (EN-11).
 entries:
 SELECT
     e.id,
@@ -198,7 +214,8 @@ SELECT
     p.member AS payer_id,
     EXISTS (SELECT 1 FROM unseen u WHERE u.group_id = e.group_id AND u.entry = e.id) AS unseen,
     e.category,
-    c.emoji
+    c.emoji,
+    EXISTS (SELECT 1 FROM commented k WHERE k.group_id = e.group_id AND k.entry = e.id) AS commented
 FROM entry e
 JOIN side p ON p.group_id = e.group_id AND p.entry = e.id AND p.role = 'payers'
 JOIN member m ON m.group_id = p.group_id AND m.id = p.member
@@ -295,6 +312,7 @@ LEFT JOIN sync_state y ON y.group_id = g.id
 ORDER BY g.name, g.id;
 
 forget {
+    DELETE FROM commented WHERE group_id = :group_id;
     DELETE FROM balance WHERE group_id = :group_id;
     DELETE FROM occurrence WHERE group_id = :group_id;
     DELETE FROM side WHERE group_id = :group_id;
@@ -305,6 +323,7 @@ forget {
 }
 
 forgetAll {
+    DELETE FROM commented;
     DELETE FROM balance;
     DELETE FROM occurrence;
     DELETE FROM side;

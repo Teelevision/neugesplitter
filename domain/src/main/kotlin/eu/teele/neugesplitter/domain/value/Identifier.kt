@@ -107,6 +107,17 @@ value class TodoId private constructor(val hex: String) : Comparable<TodoId> {
     }
 }
 
+@JvmInline
+value class CommentId private constructor(val hex: String) : Comparable<CommentId> {
+    override fun compareTo(other: CommentId): Int = hex.compareTo(other.hex)
+
+    override fun toString(): String = hex
+
+    companion object {
+        fun parse(hex: String): CommentId = CommentId(requireIdentifier(hex, "comment id"))
+    }
+}
+
 private fun occurrenceId(series: SeriesId, due: EntryDate): String {
     return derivedIdentifier("neugesplitter/occurrence/v1", listOf(series.hex, due.toString()))
 }

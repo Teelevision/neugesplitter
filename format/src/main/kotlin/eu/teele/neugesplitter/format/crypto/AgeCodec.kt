@@ -3,6 +3,8 @@ package eu.teele.neugesplitter.format.crypto
 import eu.teele.neugesplitter.domain.Malformed
 import eu.teele.neugesplitter.format.Unsupported
 import eu.teele.neugesplitter.format.chain.ChainKey
+import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * Everything this format asks of age (format-spec 5), and nothing of how: what every group depends
@@ -39,6 +41,12 @@ interface AgeCodec {
 
     /** @throws Malformed if [file] is not a binary age file that [key] opens. */
     fun decrypt(key: GroupKey, file: ByteArray): ByteArray
+
+    /** An attachment read from [plain], encrypted to [key]'s recipient onto [sealed]. */
+    fun encrypt(key: GroupKey, plain: InputStream, sealed: OutputStream)
+
+    /** @throws Malformed if [sealed] is not a binary age file that [key] opens. */
+    fun decrypt(key: GroupKey, sealed: InputStream, plain: OutputStream)
 }
 
 /** A group's identity, which reads, writes and chains everything in it (format-spec 5.1). */

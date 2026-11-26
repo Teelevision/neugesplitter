@@ -347,6 +347,7 @@ fun App(graph: AppGraph, notified: String? = null, onNotifiedTaken: () -> Unit =
                                 key.groups.map(GroupId::parse),
                                 graph::today,
                                 locale,
+                                graph.attachments::file,
                             )
                         },
                         onClose = { pop() },
@@ -367,6 +368,7 @@ fun App(graph: AppGraph, notified: String? = null, onNotifiedTaken: () -> Unit =
                                 graph::today,
                                 graph::now,
                                 correction,
+                                graph.attachmentFiles,
                             )
                         },
                         onClose = { pop() },
@@ -821,6 +823,10 @@ fun App(graph: AppGraph, notified: String? = null, onNotifiedTaken: () -> Unit =
                                 GroupId.parse(key.group),
                                 EntryId.parse(key.entry),
                                 graph::today,
+                                graph::identifier,
+                                graph::now,
+                                graph.attachments,
+                                graph.scope,
                             )
                         },
                         onBack = { pop() },

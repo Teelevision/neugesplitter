@@ -7,6 +7,7 @@ import eu.teele.neugesplitter.domain.category.Category
 import eu.teele.neugesplitter.domain.entry.Entry
 import eu.teele.neugesplitter.domain.entry.Kind
 import eu.teele.neugesplitter.domain.event.Event
+import eu.teele.neugesplitter.domain.event.or
 import eu.teele.neugesplitter.domain.group.Group
 import eu.teele.neugesplitter.domain.group.Member
 import eu.teele.neugesplitter.domain.value.Amount
@@ -26,6 +27,7 @@ import eu.teele.neugesplitter.format.splitwise.MixedCurrencies
 import eu.teele.neugesplitter.format.splitwise.SplitwiseCategoryMapper
 import eu.teele.neugesplitter.format.splitwise.SplitwiseExport
 import eu.teele.neugesplitter.storage.GroupRepository
+import eu.teele.neugesplitter.sync.AttachmentFiles
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -165,7 +167,12 @@ class ImportViewModel(
     private val now: () -> Instant,
     /** The description of an entry that corrects a Splitwise export's balances to its totals. */
     private val correction: String,
+    /** Where an imported group's files are kept, to go up once it is shared; none if null. */
+    private val attachments: AttachmentFiles? = null,
 ) : ViewModel() {
+
+    /** The file's attachments, until the groups naming them are imported. */
+    private val staged = attachments?.of(PREVIEW)
 
     private val mutable = MutableStateFlow(ImportState())
     val state: StateFlow<ImportState> = mutable.asStateFlow()
@@ -255,7 +262,10 @@ class ImportViewModel(
                             val zip = input.readNBytes(ZIP.size).contentEquals(ZIP)
                             input.reset()
                             if (zip) {
-                                val read = ExportFile.read(input, chars)
+                                val read =
+                                    ExportFile.read(input, chars) { name, stream ->
+                                        staged?.keep(name, Long.MAX_VALUE) { stream.copyTo(it) }
+                                    }
                                 Read.Groups(read, read.map(::candidate))
                             } else {
                                 preview(SplitwiseExport.read(input))
@@ -490,6 +500,7 @@ class ImportViewModel(
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
+                    keep(id, file[index])
                     groups.importGroup(id, file[index].events, me, events, today())
                 }
             } catch (_: Malformed) {
@@ -510,6 +521,30 @@ class ImportViewModel(
                 who(following)
             }
         }
+    }
+
+    /** Keeps the files [exported] names for group [id], to go up before its log (format-spec 9). */
+    private fun keep(id: GroupId, exported: ExportedGroup) {
+        val held = attachments?.of(id) ?: return
+        val named =
+            exported.events
+                .map(EventJson::read)
+                .flatMap { event ->
+                    when (event) {
+                        is Event.CommentCreated -> event.comment.attachments
+                        is Event.CommentUpdated -> event.comment.attachments.or(emptyList())
+                        else -> emptyList()
+                    }
+                }
+                .flatMapTo(sortedSetOf()) { listOfNotNull(it.name, it.preview) }
+        for (name in named) {
+            val file = staged?.file(name) ?: continue
+            held.keep(unsend = true) { out -> file.inputStream().use { it.copyTo(out) } }
+        }
+    }
+
+    override fun onCleared() {
+        attachments?.forget(PREVIEW)
     }
 
     private companion object {

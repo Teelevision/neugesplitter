@@ -30,6 +30,7 @@ import eu.teele.neugesplitter.domain.event.Change
 import eu.teele.neugesplitter.domain.event.EntryChanges
 import eu.teele.neugesplitter.domain.history.CategoryAction
 import eu.teele.neugesplitter.domain.history.CategoryChange
+import eu.teele.neugesplitter.domain.history.CommentChange
 import eu.teele.neugesplitter.domain.history.Happened
 import eu.teele.neugesplitter.domain.history.Happening
 import eu.teele.neugesplitter.domain.history.Revision
@@ -276,7 +277,27 @@ fun Resources.told(
         is Happened.Recurring -> recurring(happened, by, names, categories, scale, locale)
         is Happened.Todo -> todo(happened, by, names, locale)
         is Happened.Todos -> todos(happened, by)
+        is Happened.Comment -> comment(happened, by)
     }
+}
+
+/** What the comment says, on its first line, and the files attached to it (EN-11). */
+private fun Resources.comment(happened: Happened.Comment, by: String): Told {
+    val (icon, sentence, comment) =
+        when (val change = happened.change) {
+            is CommentChange.Written ->
+                Triple(R.drawable.ic_comment, R.string.happened_comment_written, change.after)
+            is CommentChange.Edited ->
+                Triple(R.drawable.ic_edit, R.string.happened_comment_edited, change.after)
+            is CommentChange.Deleted ->
+                Triple(R.drawable.ic_delete, R.string.happened_comment_deleted, change.before)
+        }
+    return Told(
+        icon,
+        getString(sentence, by, happened.description),
+        listOfNotNull(comment.text.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }) +
+            comment.attachments.map { it.file },
+    )
 }
 
 private fun Resources.categoryChanges(changes: List<CategoryChange>): List<String> =
@@ -607,7 +628,6 @@ fun Resources.changes(
         categoryText(after.categoryId, categories),
     )
     field(R.string.field_note, diff.note, before.note ?: NONE, after.note ?: NONE)
-    if (diff.attachments is Change.To) lines += getString(R.string.history_attachments)
     return lines
 }
 
@@ -629,7 +649,6 @@ private fun fieldLabels(before: Entry, after: Entry): List<Int> {
             beneficiariesLabel to diff.beneficiaries,
             R.string.category_label to diff.categoryId,
             R.string.field_note to diff.note,
-            R.string.field_attachments to diff.attachments,
         )
         .filter { (_, change) -> change is Change.To }
         .map { (label, _) -> label }

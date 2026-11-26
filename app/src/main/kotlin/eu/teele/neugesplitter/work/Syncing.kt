@@ -2,6 +2,7 @@ package eu.teele.neugesplitter.work
 
 import eu.teele.neugesplitter.domain.Malformed
 import eu.teele.neugesplitter.domain.event.Event
+import eu.teele.neugesplitter.domain.value.AttachmentName
 import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.domain.value.GroupId
 import eu.teele.neugesplitter.domain.value.MemberId
@@ -15,6 +16,7 @@ import eu.teele.neugesplitter.storage.settings.BackendSettings
 import eu.teele.neugesplitter.storage.settings.Backends
 import eu.teele.neugesplitter.storage.settings.Failure
 import eu.teele.neugesplitter.storage.settings.Secrets
+import eu.teele.neugesplitter.sync.AttachmentFiles
 import eu.teele.neugesplitter.sync.GroupSync
 import eu.teele.neugesplitter.sync.Keyring
 import eu.teele.neugesplitter.sync.LogStore
@@ -23,6 +25,7 @@ import eu.teele.neugesplitter.sync.StoreException
 import eu.teele.neugesplitter.sync.probe.locked
 import eu.teele.neugesplitter.sync.writer.Debounce
 import eu.teele.neugesplitter.sync.writer.Upload
+import java.io.File
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -70,6 +73,8 @@ class Syncing(
     private val context: CoroutineContext = Dispatchers.IO,
     /** Told about each group a pass succeeded over, which may have received changes (SY-10). */
     private val received: suspend (GroupId) -> Unit = {},
+    /** Every group's attachments, which go up with its log (format-spec 9). */
+    private val attachments: AttachmentFiles? = null,
 ) {
     private val running = ConcurrentHashMap<GroupId, Runner>()
     private val opened = AtomicBoolean()
@@ -298,11 +303,27 @@ class Syncing(
             secrets.passphrase(id)?.let { String(it).also { _ -> it.fill('\u0000') } }
         }
 
-    /** Stops syncing group [id] and forgets its secrets, as deleting it does (GR-11). */
+    /**
+     * Attachment [name] of group [id], held or else fetched from its backend, where it is no more
+     * than [limit] bytes (EN-11); null if neither has it, or the group is paused (SY-16).
+     *
+     * @throws Malformed if what the backend holds is not [name], or is larger.
+     * @throws StoreException if the backend could not be asked.
+     */
+    suspend fun attachment(id: GroupId, name: AttachmentName, limit: Long): File? =
+        withContext(context) {
+            val held = attachments?.of(id) ?: return@withContext null
+            held.file(name)
+                ?: if (groups.backends.settings(id) == null || groups.backends.paused(id)) null
+                else runner(id).fetch(name, limit)
+        }
+
+    /** Stops syncing group [id] and forgets its secrets and files, as deleting it does (GR-11). */
     fun forget(id: GroupId) {
         running.remove(id)?.scope?.cancel()
         polls.cancel(id)
         secrets.forget(id)
+        attachments?.forget(id)
     }
 
     /**
@@ -322,6 +343,7 @@ class Syncing(
         running.keys.toList().forEach { running.remove(it)?.scope?.cancel() }
         polls.cancelAll()
         secrets.forgetAll()
+        attachments?.forgetAll()
     }
 
     private fun runner(id: GroupId): Runner = running.computeIfAbsent(id, ::Runner)
@@ -329,6 +351,7 @@ class Syncing(
     private fun discard(id: GroupId) {
         groups.delete(id)
         secrets.forget(id)
+        attachments?.forget(id)
     }
 
     private suspend fun schedule(id: GroupId) {
@@ -373,6 +396,11 @@ class Syncing(
         /** One at a time, so that a poll and a manual sync share one [GroupSync] (TR-15). */
         suspend fun pass() = lock.withLock { attempt() }
 
+        suspend fun fetch(name: AttachmentName, limit: Long): File? {
+            val sync = lock.withLock { sync ?: built()?.also { sync = it } } ?: return null
+            return sync.fetch(name, limit)
+        }
+
         /** Between passes, so that none sends what is being dropped; its sync starts afresh. */
         suspend fun discard() =
             lock.withLock {
@@ -416,7 +444,12 @@ class Syncing(
             val sealing =
                 if (root == null) Sealing.Plain
                 else Sealing.Encrypted(codec, key(root) ?: return null)
-            return GroupSync(stores(settings, secretKey), groups.local(id, today, context), sealing)
+            return GroupSync(
+                stores(settings, secretKey),
+                groups.local(id, today, context),
+                sealing,
+                attachments?.of(id),
+            )
         }
 
         /** Held, else kept, else unlocked with the kept passphrase and kept from then on. */

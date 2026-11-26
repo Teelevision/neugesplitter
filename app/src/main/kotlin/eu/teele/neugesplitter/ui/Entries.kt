@@ -163,6 +163,14 @@ fun EntryRow(entry: ListedEntry, scale: Scale, locale: Locale, modifier: Modifie
                         modifier = Modifier.padding(start = 4.dp).size(16.dp),
                     )
                 }
+                if (entry.commented) {
+                    Icon(
+                        painterResource(R.drawable.ic_comment),
+                        stringResource(R.string.commented),
+                        tint = colours.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp).size(16.dp),
+                    )
+                }
                 if (entry.unseen) UnseenDot(Modifier.padding(start = 8.dp))
                 if (entry.unsynced) UnsyncedMark(Modifier.padding(start = 8.dp))
             }

@@ -545,7 +545,6 @@ class EntryEditorViewModel(
             payers = state.payerSide ?: return null,
             beneficiaries = state.beneficiarySide ?: return null,
             note = state.source?.note,
-            attachments = state.source?.attachments,
             categoryId = state.categoryId,
         )
 

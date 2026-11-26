@@ -1,18 +1,22 @@
 package eu.teele.neugesplitter.backend.s3
 
+import eu.teele.neugesplitter.domain.value.AttachmentName
 import eu.teele.neugesplitter.sync.ObjectNumber
 import eu.teele.neugesplitter.sync.StoreException
 import eu.teele.neugesplitter.sync.Write
+import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.SocketEffect
+import okio.Buffer
 
 class S3LogStoreTest {
 
@@ -107,6 +111,37 @@ class S3LogStoreTest {
             assertEquals(Write.CREATED, store.createIfAbsent(ObjectNumber(2), ByteArray(0)))
             assertEquals(2, server.server.requestCount)
         }
+
+    @Test
+    fun `an attachment goes up as a signed conditional PUT and comes down streamed (EN-11)`():
+        Unit = runBlocking {
+        val name = AttachmentName.parse("ab".repeat(32))
+        val content = ByteArray(100_000) { it.toByte() }
+        val file = File.createTempFile("upload", ".bin").apply { writeBytes(content) }
+        val into = File.createTempFile("down", ".bin")
+        val store = server.store()
+        server.enqueue(200)
+        server.enqueue(412, error("PreconditionFailed"))
+        assertEquals(Write.CREATED, store.putAttachment(name, file))
+        assertEquals(Write.TAKEN, store.putAttachment(name, file))
+        val request = server.take()
+        assertEquals("/bucket/groups/trip/attachments/${name.hex}", request.target)
+        assertEquals("*", request.headers["If-None-Match"])
+        assertEquals(SigV4.sha256(content), request.headers["x-amz-content-sha256"])
+        assertContentEquals(content, request.body?.toByteArray())
+
+        server.server.enqueue(
+            MockResponse.Builder().code(200).body(Buffer().write(content)).build()
+        )
+        assertTrue(store.getAttachment(name, into, content.size.toLong()))
+        assertContentEquals(content, into.readBytes())
+        server.server.enqueue(
+            MockResponse.Builder().code(200).body(Buffer().write(content)).build()
+        )
+        assertFailsWith<StoreException.Failed> { store.getAttachment(name, into, 10) }
+        server.enqueue(404, error("NoSuchKey"))
+        assertFalse(store.getAttachment(name, into, 10))
+    }
 
     @Test
     fun `virtual-hosted addressing puts the bucket in the host name (sync-design 10)`() =
