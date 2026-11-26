@@ -474,6 +474,7 @@ private fun WhatIsThere(state: BackendSetupState) {
             val blocked =
                 when {
                     state.connected -> R.string.setup_empty_connected
+                    state.unshared -> R.string.setup_empty_unshared
                     state.readOnly -> R.string.setup_empty_read_only
                     else -> null
                 }

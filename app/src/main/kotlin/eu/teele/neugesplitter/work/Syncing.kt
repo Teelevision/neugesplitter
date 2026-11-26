@@ -238,9 +238,9 @@ class Syncing(
         }
 
     /**
-     * Joins group [id], [fetch]ed already, acting as [me] after appending [events] (BE-6), and
-     * shares it through [settings] from then on. [passphrase], an encrypted group's, stays the
-     * caller's.
+     * Joins group [id], [fetch]ed already or held since it stopped being shared (BE-17), acting as
+     * [me] after appending [events] (BE-6), and shares it through [settings] from then on.
+     * [passphrase], an encrypted group's, stays the caller's.
      */
     suspend fun join(
         id: GroupId,
@@ -284,6 +284,17 @@ class Syncing(
         running.remove(id)?.scope?.cancel()
         polls.cancel(id)
         secrets.forget(id)
+    }
+
+    /**
+     * Stops sharing group [id] and forgets where and how to reach its backend. Its history and an
+     * encrypted group's key stay, so that it can be connected again where it is kept (BE-17).
+     */
+    fun unshare(id: GroupId) {
+        running.remove(id)?.scope?.cancel()
+        polls.cancel(id)
+        secrets.forgetAccess(id)
+        groups.backends.disconnect(id)
     }
 
     /** [forget]s every group (PR-9). */

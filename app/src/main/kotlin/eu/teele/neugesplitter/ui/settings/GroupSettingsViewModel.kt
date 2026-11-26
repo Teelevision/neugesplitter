@@ -80,6 +80,8 @@ class GroupSettingsViewModel(
     private val now: () -> Instant,
     /** Stops syncing a deleted group and forgets its secrets. */
     private val forget: (GroupId) -> Unit = {},
+    /** Stops sharing a group, keeping it here (BE-17). */
+    private val unshare: (GroupId) -> Unit = {},
     /** Has a group polled at most this often (SY-13). */
     private val setInterval: (GroupId, Duration) -> Unit = { _, _ -> },
     /** Where [commit] writes, which must outlive this view model. */
@@ -232,18 +234,11 @@ class GroupSettingsViewModel(
     }
 
     /**
-     * Stops sharing the group: this device keeps it as a new local group, and nothing of its
-     * backend (BE-17). Runs [then] with the new group. The screen has asked first.
+     * Stops sharing the group: this device keeps it with its whole history, and nothing of how to
+     * reach its backend (BE-17). The screen has asked first.
      */
-    fun unshare(then: (GroupId) -> Unit) {
-        val copy = GroupId.parse(identifier())
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                forget(group)
-                repository.unshare(group, copy, today())
-            }
-            then(copy)
-        }
+    fun unshare() {
+        viewModelScope.launch(Dispatchers.IO) { unshare(group) }
     }
 
     private fun write(changes: GroupChanges) {

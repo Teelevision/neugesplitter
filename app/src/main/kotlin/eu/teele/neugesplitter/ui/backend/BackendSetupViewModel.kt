@@ -88,6 +88,8 @@ data class Location(
  *
  * @property connected the group is shared already, so only its own location is accepted: a new
  *   secret, not a move (BE-15 is later).
+ * @property unshared the group stopped being shared, so only a location holding it is accepted
+ *   (BE-17).
  * @property invalid the endpoint is no address.
  * @property contents what the location holds; null until the test has read it.
  * @property words the generated passphrase, word by word (PR-12a).
@@ -99,6 +101,7 @@ data class Location(
 data class BackendSetupState(
     val step: SetupStep = SetupStep.LOCATION,
     val connected: Boolean = false,
+    val unshared: Boolean = false,
     val location: Location = Location(),
     val invalid: Boolean = false,
     val busy: Boolean = false,
@@ -132,7 +135,7 @@ data class BackendSetupState(
                         (verdict == Verdict.Accepted || verdict == Verdict.ReadOnly) &&
                             contents != null
                     SetupStep.CONTENTS ->
-                        same || (contents == Contents.EMPTY && !readOnly && !connected)
+                        same || (contents == Contents.EMPTY && !readOnly && !connected && !unshared)
                     SetupStep.ENCRYPTION -> encrypted != null
                     SetupStep.PASSPHRASE -> if (custom) passphrase.isNotEmpty() else saved
                     SetupStep.CONFIRM -> true
@@ -171,11 +174,16 @@ class BackendSetupViewModel(
 
     init {
         viewModelScope.launch {
-            val (settings, name) =
+            val (settings, name, first) =
                 withContext(Dispatchers.IO) {
-                    groups.backends.settings(group) to groups.load(group)?.name
+                    Triple(
+                        groups.backends.settings(group),
+                        groups.load(group)?.name,
+                        groups.backends.first(group),
+                    )
                 }
             context = name?.lowercase()?.split(' ')?.filter { it.isNotBlank() }.orEmpty()
+            if (settings == null && first != null) mutable.update { it.copy(unshared = true) }
             if (settings != null) {
                 mutable.update {
                     it.copy(

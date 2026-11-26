@@ -374,7 +374,7 @@
     <string name="unshare">Teilen beenden</string>
     <string name="unshare_summary">Die Gruppe nur noch auf diesem Gerät behalten</string>
     <string name="unshare_title">Teilen dieser Gruppe beenden?</string>
-    <string name="unshare_text">Dieses Gerät behält den ganzen Verlauf als eigene, neue Gruppe. Die anderen synchronisieren ohne dieses Gerät weiter.\n\nDiese Kopie lässt sich nicht wieder mit dem gemeinsamen Speicher verbinden. Um wieder mitzumachen, tritt der Gruppe neu bei; sie erscheint dann neben dieser Kopie.</string>
+    <string name="unshare_text">Dieses Gerät behält den ganzen Verlauf und vergisst den Zugang zum gemeinsamen Speicher. Die anderen synchronisieren ohne dieses Gerät weiter.\n\nUm wieder mitzumachen, tritt der Gruppe neu bei oder richte denselben Speicher wieder für sie ein. Was hier inzwischen geändert wurde, wird dann synchronisiert.</string>
     <string name="storage_set_up">Gemeinsamen Speicher einrichten</string>
     <string name="storage_shared_summary">S3 · %1$s · %2$s</string>
     <string name="storage_read_only">Nur Lesezugriff: Deine Änderungen werden nicht hochgeladen.</string>
@@ -449,6 +449,7 @@
     <string name="setup_empty_created">Die Gruppe wird hier neu angelegt.</string>
     <string name="setup_empty_read_only">Mit nur Lesezugriff kann die Gruppe hier nicht angelegt werden.</string>
     <string name="setup_empty_connected">Diese Gruppe wird schon an einem anderen Ort geteilt. Umziehen geht noch nicht.</string>
+    <string name="setup_empty_unshared">Diese Gruppe wurde schon geteilt. Sie lässt sich nur dort wieder teilen, wo sie liegt.</string>
     <string name="setup_same">Diese Gruppe</string>
     <string name="setup_same_text">Der Speicher enthält diese Gruppe, genau wie dieses Gerät.</string>
     <string name="setup_other_state">Anderer Stand dieser Gruppe</string>

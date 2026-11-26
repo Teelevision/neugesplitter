@@ -43,7 +43,6 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
@@ -319,9 +318,12 @@ class JoinScreenTest {
     }
 
     @Test
-    fun `a group already on this device is opened, and nothing is changed (BE-9)`() {
+    fun `a group already shared from this device is opened, and nothing is changed (BE-9)`() {
         sharedElsewhere()
         groups.create(created, today)
+        val elsewhere =
+            BackendSettings("https://elsewhere.example", "splits", "", "auto", false, "AK")
+        groups.backends.connect(trip, elsewhere)
         val actingAs = groups.actingAs(trip)
         show()
         located()
@@ -331,7 +333,26 @@ class JoinScreenTest {
 
         assertEquals(trip, done)
         assertEquals(actingAs, groups.actingAs(trip))
-        assertNull(groups.backends.settings(trip))
+        assertEquals(elsewhere, groups.backends.settings(trip))
+    }
+
+    @Test
+    fun `a group that stopped being shared here is shared through the location again, as who it was (BE-17)`() {
+        groups.create(created, today)
+        runBlocking { GroupSync(bucket, groups.local(trip, { today }), Sealing.Plain).pass() }
+        val actingAs = groups.actingAs(trip)
+        show()
+        located()
+        await { done != null }
+
+        assertEquals(trip, done)
+        assertEquals(actingAs, groups.actingAs(trip))
+        assertEquals(created, groups.events(trip))
+        assertEquals(
+            BackendSettings("https://s3.example", "splits", "", "us-east-1", false, "AK"),
+            groups.backends.settings(trip),
+        )
+        assertEquals("SK", secrets.secretKey(trip))
     }
 
     private fun invitation(endpoint: String = "s3.example", passphrase: String? = null) =

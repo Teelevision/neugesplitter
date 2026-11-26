@@ -69,7 +69,7 @@ class BackendSetupScreenTest {
     private var closed = false
     private lateinit var viewModel: BackendSetupViewModel
 
-    private fun show() {
+    private fun show(before: () -> Unit = {}) {
         val anna = Member(MemberId.parse(id(1)), "Anna")
         if (groups.load(trip) == null) {
             val created =
@@ -78,6 +78,7 @@ class BackendSetupScreenTest {
                 }
             groups.create(created, today)
         }
+        before()
         viewModel =
             BackendSetupViewModel(
                 groups,
@@ -327,6 +328,34 @@ class BackendSetupScreenTest {
         show()
         runBlocking { GroupSync(bucket, groups.local(trip, { today }), Sealing.Plain).pass() }
         fill()
+        tested()
+        click("Next")
+        compose.onNodeWithText("This group").assertExists()
+        click("Next")
+        click("Understood, set up")
+        await { done }
+        assertNull(connected.single().key)
+    }
+
+    @Test
+    fun `a group that stopped being shared is shared again only where it is kept (BE-17)`() {
+        val kept = BucketStore()
+        show {
+            runBlocking { GroupSync(kept, groups.local(trip, { today }), Sealing.Plain).pass() }
+        }
+        fill()
+        tested()
+        click("Next")
+        compose
+            .onNodeWithText(
+                "This group was shared before. It can only be shared again where it is kept."
+            )
+            .assertExists()
+        compose.onNodeWithText("Next").assertIsNotEnabled()
+
+        bucket = kept
+        click("Back")
+        click("Back")
         tested()
         click("Next")
         compose.onNodeWithText("This group").assertExists()

@@ -460,6 +460,56 @@ class SyncingTest {
         assertNull(bucket.at(1))
     }
 
+    @Test
+    fun `an encrypted group that stops being shared keeps its history and key, and syncs again where it is kept (BE-17)`() {
+        created()
+        val syncing = syncing()
+        val newKey = runBlocking { syncing.newKey(passphrase.toCharArray()) }
+        runBlocking { syncing.connect(trip, settings, "secret", newKey) }
+        settled { it.waiting == 0L }
+        newKey.wipe()
+
+        syncing.unshare(trip)
+        appended()
+
+        assertNull(groups.backends.settings(trip))
+        assertNull(secrets.secretKey(trip))
+        assertNull(secrets.passphrase(trip))
+        assertNotNull(secrets.groupKey(trip))
+        assertNull(polls.scheduled[trip])
+        Thread.sleep(200)
+        assertNull(bucket.at(2))
+
+        restart()
+        assertTrue(runBlocking { syncing(Keyring(codec)).connect(trip, settings, "secret") })
+        settled { it.waiting == 0L }
+        assertEquals(0, codec.unlocks)
+        assertNotNull(bucket.at(2))
+        assertNull(bucket.at(3))
+    }
+
+    @Test
+    fun `a group that stopped being shared is joined again as who it was, with what both sides wrote meanwhile (BE-17)`() {
+        created()
+        val syncing = syncing()
+        runBlocking { syncing.connect(trip, settings, "secret") }
+        settled { it.waiting == 0L }
+        syncing.unshare(trip)
+
+        val renamed = GroupChanges(description = Change.To("Elsewhere"))
+        val theirs = Event.GroupUpdated(EventId.parse(id(0x200)), anna.id, at, renamed)
+        bucket.objects["log/0000001"] =
+            LogObject(BatchId.parse(id(0x300)), null, listOf(theirs)).write()
+        appended()
+
+        joined(syncing, emptyList())
+        settled { it.waiting == 0L }
+        assertTrue(theirs in groups.events(trip))
+        assertEquals(1, LogObject.read(bucket.at(2)!!).events.size)
+        assertEquals(anna.id, groups.actingAs(trip))
+        assertEquals("secret", secrets.secretKey(trip))
+    }
+
     /** Group [trip] at [bucket] only, as another device shared it; its root if it is encrypted. */
     private fun sharedElsewhere(encrypted: Boolean): ByteArray? {
         created()

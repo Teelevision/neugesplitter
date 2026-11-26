@@ -45,7 +45,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.teele.neugesplitter.R
 import eu.teele.neugesplitter.domain.group.Member
-import eu.teele.neugesplitter.domain.value.GroupId
 import eu.teele.neugesplitter.domain.value.MemberId
 import eu.teele.neugesplitter.ui.ChoiceDialog
 import eu.teele.neugesplitter.ui.ColourPicker
@@ -83,7 +82,6 @@ private enum class Field {
  * shows at once and is written on leaving the screen or the app.
  *
  * @param onDeleted called once the group is gone from this device.
- * @param onUnshared called with the local group that took the shared one's place (BE-17).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,7 +90,6 @@ fun GroupSettingsScreen(
     onBack: () -> Unit,
     onDeleted: () -> Unit,
     modifier: Modifier = Modifier,
-    onUnshared: (GroupId) -> Unit = {},
     /** Opens backend setup: to share the group, or to give its location a new secret. */
     onBackend: () -> Unit = {},
     /** Exports the group to a file (DA-3). */
@@ -322,7 +319,7 @@ fun GroupSettingsScreen(
                     TextButton(
                         onClick = {
                             close()
-                            viewModel.unshare(onUnshared)
+                            viewModel.unshare()
                         }
                     ) {
                         Text(

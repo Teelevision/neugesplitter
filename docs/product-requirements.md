@@ -178,12 +178,13 @@ over as a QR code (BE-18).
   encrypted one. No container format of the app's own SHOULD be wrapped around
   them, and decrypting a whole history SHOULD NOT require a key derivation per
   file.
-- **BE-17** (Later): The user MUST be able to stop sharing a group, turning it
-  into a purely local group with its whole history, under a new id and with
-  nothing kept of the backend. The app MUST say before doing so that the others
-  keep syncing without this installation, that this copy cannot be connected to
-  that location again, and that taking part again means joining the group anew,
-  next to the copy.
+- **BE-17** (Later): The user MUST be able to stop sharing a group, keeping it
+  on this installation with its whole history and id, and forgetting where its
+  backend is and the secrets that reach it. The app MUST say before doing so
+  that the others keep syncing without this installation, and that taking part
+  again means joining the group anew or setting up the same location for it
+  again. Either MUST share it through that location again, with what both sides
+  changed meanwhile; any other location MUST be refused for it.
 - **BE-18** (Core): A member of a shared group MUST be able to show an
   invitation as a QR code holding everything joining takes: the backend
   location, its secret key and, for an encrypted group, the passphrase. Scanning

@@ -58,7 +58,7 @@ class GroupSettingsScreenTest {
     private val at = Instant.parse("2026-10-07T12:00:00Z")
     private var ids = 0
     private var deleted = false
-    private var unshared: GroupId? = null
+    private val unshared = mutableListOf<GroupId>()
     private val forgotten = mutableListOf<GroupId>()
     private var backend = 0
     private var invite = 0
@@ -93,6 +93,10 @@ class GroupSettingsScreenTest {
                 { today },
                 { at },
                 forget = { forgotten += it },
+                unshare = {
+                    unshared += it
+                    groups.backends.disconnect(it)
+                },
                 setInterval = { id, interval ->
                     intervals += interval
                     groups.backends.setInterval(id, interval)
@@ -104,7 +108,6 @@ class GroupSettingsScreenTest {
                     viewModel,
                     onBack = {},
                     onDeleted = { deleted = true },
-                    onUnshared = { unshared = it },
                     onBackend = { backend++ },
                     onInvite = { invite++ },
                 )
@@ -413,7 +416,7 @@ class GroupSettingsScreenTest {
     }
 
     @Test
-    fun `a shared group stops being shared after a warning, as a new local group (BE-17)`() {
+    fun `a shared group stops being shared after a warning, and stays here (BE-17)`() {
         show {
             groups.backends.connect(
                 trip,
@@ -425,21 +428,19 @@ class GroupSettingsScreenTest {
             .onNodeWithText("The others keep syncing without it", substring = true)
             .assertExists()
         compose
-            .onNodeWithText("cannot be connected to the shared storage again", substring = true)
+            .onNodeWithText("set up the same storage for it again", substring = true)
             .assertExists()
-        compose.onNodeWithText("join the group anew", substring = true).assertExists()
         compose.onNodeWithText("Cancel").performClick()
         awaitGone("Stop sharing this group?")
-        assertTrue(groups.backends.settings(trip) != null)
+        assertTrue(unshared.isEmpty())
 
         open("Stop sharing")
         compose.onNode(hasText("Stop sharing") and hasAnyAncestor(isDialog())).performClick()
-        await { unshared != null }
-        val copy = unshared!!
-        assertEquals(listOf(trip), forgotten)
-        assertNull(groups.load(trip))
-        assertEquals("Trip", groups.load(copy)?.name)
-        assertNull(groups.backends.settings(copy))
+        await { unshared.isNotEmpty() }
+        assertEquals(listOf(trip), unshared)
+        assertTrue(forgotten.isEmpty())
+        compose.waitUntil(5_000) { runCatching { scrollTo("Only on this device") }.isSuccess }
+        assertEquals("Trip", groups.load(trip)?.name)
     }
 
     @Test

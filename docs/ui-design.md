@@ -143,8 +143,9 @@ wrong passphrase at the passphrase step. A code that is no invitation is said to
 be none, and the camera keeps looking. An encrypted group asks for its
 passphrase before anything is fetched, and says so on the spot when it is wrong.
 An empty location offers to create a new group there, with the location already
-filled in; a group already on the device is offered to open, and nothing is
-changed.
+filled in; a group already shared from the device is offered to open, and
+nothing is changed. A group the device stopped sharing (BE-17) is shared through
+the location again as the member the device acts as, and opened.
 
 ### Export and import
 
@@ -696,9 +697,9 @@ a backend later (BE-2, BE-15).
    simply syncs (BE-10) — an older one, shown as a warning that syncing will
    stop until what is missing is put back (SY-15), or foreign data, which is
    refused (BE-9). Nothing is refused too when the group cannot be created
-   there: with read access only, or when the group is shared already and this
-   would be a move (BE-15). A location that turns out foreign only when
-   connecting lands back on this step.
+   there: with read access only, when the group is shared already and this would
+   be a move (BE-15), or when it was shared before and stopped being (BE-17). A
+   location that turns out foreign only when connecting lands back on this step.
 4. **Encryption**: off, or a passphrase (PR-11). Choosing it opens passphrase
    setup. A location that holds this group skips the step, since the group's
    encryption was decided where it was first shared.

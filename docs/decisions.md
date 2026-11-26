@@ -452,15 +452,19 @@ are described in [sync-design.md](sync-design.md).
   log forked. For the same reason nothing is deduplicated: importing twice makes
   two groups, which the user can see and delete. Restoring a shared group is
   joining it again (BE-11), not importing.
-- **Does a group that stops being shared keep its id?** No (BE-17). The old
-  location and every other installation still hold the group under that id, so
-  keeping it would make joining it again from this device find a group it holds
-  already, and sharing the copy elsewhere would put two diverging logs under one
-  id. It becomes a new group the way an import does, every event waiting for
-  upload, and the backend's objects, settings and secrets go. What this
-  installation alone keeps of it, the declined tidy-up proposals and whether it
-  is archived, moves to the copy. Only pausing (SY-16) keeps a group connected,
-  with nothing removed.
+- **Does a group that stops being shared keep its id?** Yes (BE-17). Its log
+  stays as it is, with what the backend held marked as held and the objects
+  retained, so that it can take part again: joining its location finds a group
+  this installation holds, and connects it again as the member it acts as
+  instead of opening it; setting up that location again finds this group there.
+  Either way normal sync brings in what the others wrote and sends what was
+  changed here meanwhile. The location, its settings, the secret key and the
+  passphrase go; an encrypted group's unlocked key stays, since it reaches
+  nothing without them and this device holds the history in the clear anyway,
+  and setting up the location again then needs no passphrase. Sharing it through
+  an empty location is refused: the objects the old location holds would not go
+  up, and the same id would carry two diverging logs. Only pausing (SY-16) keeps
+  a group connected, with nothing removed.
 - **How does a Splitwise export become a group?** (DA-5) Its CSV holds, per row,
   the date, description, category, cost, currency and each member's net — what
   they paid less what they owed — and a last row of totals with no cost. Headers

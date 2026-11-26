@@ -38,6 +38,17 @@ class Backends internal constructor(private val database: Database) {
         )
     }
 
+    /**
+     * Stops sharing group [id], keeping what it holds of its log, so that only where that is kept
+     * can share it again (BE-17).
+     */
+    fun disconnect(id: GroupId) {
+        database.transaction {
+            settings.forget(id.hex)
+            states.forget(id.hex)
+        }
+    }
+
     /** Where group [id]'s backend is, or null for a purely local group (BE-1). */
     fun settings(id: GroupId): BackendSettings? =
         settings

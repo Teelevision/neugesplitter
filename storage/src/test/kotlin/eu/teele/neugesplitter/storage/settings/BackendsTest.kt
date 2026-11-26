@@ -115,6 +115,27 @@ class BackendsTest {
     }
 
     @Test
+    fun `a group that stops being shared keeps what it holds of its log (BE-17)`(): Unit =
+        runBlocking {
+            val log = groups.local(GROUP, { TODAY }, Dispatchers.Unconfined)
+            log.rooted(root)
+            groups.append(GROUP, events, TODAY)
+            backends.connect(GROUP, settings)
+            backends.failed(GROUP, Failure.LOCKED)
+
+            backends.disconnect(GROUP)
+
+            assertNull(backends.settings(GROUP))
+            assertEquals(emptyList(), backends.connected())
+            assertNull(state())
+            assertContentEquals(root, backends.first(GROUP))
+            assertEquals(2, groups.events(GROUP).size)
+
+            backends.connect(GROUP, settings)
+            assertEquals(SyncState(null, null, null, waiting = 2), state())
+        }
+
+    @Test
     fun `an encrypted group's root object is retained as the head of its log (format-spec 5_1)`():
         Unit = runBlocking {
         val log = groups.local(GROUP, { TODAY }, Dispatchers.Unconfined)

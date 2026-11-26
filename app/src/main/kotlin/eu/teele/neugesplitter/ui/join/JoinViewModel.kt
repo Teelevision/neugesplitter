@@ -297,18 +297,45 @@ class JoinViewModel(
             }
     }
 
-    /** Group [id] is at the location: fetched, unless this installation holds it (BE-9). */
+    /**
+     * Group [id] is at the location: fetched, unless this installation holds it (BE-9). One held
+     * that stopped being shared is shared through it again (BE-17).
+     */
     private fun opened(id: GroupId, root: ByteArray?) {
         work =
             viewModelScope.launch {
-                if (withContext(Dispatchers.IO) { groups.actingAs(id) } != null) {
-                    mutable.update {
-                        it.copy(step = JoinStep.CONTENTS, found = Found.HELD, held = id)
+                val (me, connected) =
+                    withContext(Dispatchers.IO) {
+                        groups.actingAs(id) to (groups.backends.settings(id) != null)
                     }
-                } else {
-                    fetch(id, root)
+                when {
+                    me == null -> fetch(id, root)
+                    connected ->
+                        mutable.update {
+                            it.copy(step = JoinStep.CONTENTS, found = Found.HELD, held = id)
+                        }
+                    else -> rejoin(id, me)
                 }
             }
+    }
+
+    private suspend fun rejoin(id: GroupId, me: MemberId) {
+        val state = mutable.value
+        val passphrase = (offer as? Offer.Locked)?.let { state.passphrase.toCharArray() }
+        mutable.update { it.copy(busy = true) }
+        try {
+            syncing.join(
+                id,
+                state.location.settings,
+                state.location.secretKey.trim(),
+                passphrase,
+                me,
+                emptyList(),
+            )
+            mutable.update { it.copy(busy = false, done = id) }
+        } finally {
+            passphrase?.fill('\u0000')
+        }
     }
 
     private fun fetch(id: GroupId, root: ByteArray?) {

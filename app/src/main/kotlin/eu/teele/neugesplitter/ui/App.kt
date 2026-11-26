@@ -690,6 +690,7 @@ fun App(graph: AppGraph, notified: String? = null, onNotifiedTaken: () -> Unit =
                                                 graph.syncing.forget(it)
                                                 graph.notifications.forget(it)
                                             },
+                                            graph.syncing::unshare,
                                             graph.syncing::interval,
                                             graph.scope,
                                         )
@@ -700,10 +701,6 @@ fun App(graph: AppGraph, notified: String? = null, onNotifiedTaken: () -> Unit =
                                     onCategories = { stack.add(CategorySettings(key.group)) },
                                     onInvite = { stack.add(Invite(key.group)) },
                                     onDeleted = { while (stack.size > 1) pop() },
-                                    onUnshared = {
-                                        while (stack.size > 1) pop()
-                                        stack.add(GroupOverview(it.hex))
-                                    },
                                     modifier = modifier,
                                 )
                         }

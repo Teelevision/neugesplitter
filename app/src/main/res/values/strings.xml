@@ -376,7 +376,7 @@
     <string name="unshare">Stop sharing</string>
     <string name="unshare_summary">Keep the group on this device only</string>
     <string name="unshare_title">Stop sharing this group?</string>
-    <string name="unshare_text">This device keeps the whole history as a new group of its own. The others keep syncing without it.\n\nThis copy cannot be connected to the shared storage again. To take part again, join the group anew; it then appears next to this copy.</string>
+    <string name="unshare_text">This device keeps the whole history and forgets the access to the shared storage. The others keep syncing without it.\n\nTo take part again, join the group anew or set up the same storage for it again. What was changed here meanwhile is then synced.</string>
     <string name="storage_set_up">Set up shared storage</string>
     <string name="storage_shared_summary">S3 · %1$s · %2$s</string>
     <string name="storage_read_only">Read only: your changes are not uploaded.</string>
@@ -451,6 +451,7 @@
     <string name="setup_empty_created">The group is created here.</string>
     <string name="setup_empty_read_only">With read access only, the group cannot be created here.</string>
     <string name="setup_empty_connected">This group is already shared elsewhere. Moving it to another location is not possible yet.</string>
+    <string name="setup_empty_unshared">This group was shared before. It can only be shared again where it is kept.</string>
     <string name="setup_same">This group</string>
     <string name="setup_same_text">The storage holds this group, just as this device does.</string>
     <string name="setup_other_state">Another state of this group</string>
