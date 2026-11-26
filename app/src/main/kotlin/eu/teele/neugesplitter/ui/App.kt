@@ -35,6 +35,7 @@ import eu.teele.neugesplitter.AppGraph
 import eu.teele.neugesplitter.R
 import eu.teele.neugesplitter.domain.balance.Transfer
 import eu.teele.neugesplitter.domain.entry.Kind
+import eu.teele.neugesplitter.domain.recurrence.Mode
 import eu.teele.neugesplitter.domain.value.Amount
 import eu.teele.neugesplitter.domain.value.CategoryId
 import eu.teele.neugesplitter.domain.value.EntryDate
@@ -498,11 +499,22 @@ fun App(graph: AppGraph, notified: String? = null, onNotifiedTaken: () -> Unit =
                     val shared by
                         remember(syncState) { syncState.map { it != null } }
                             .collectAsStateWithLifecycle(false)
-                    // Others' changes are told about only once a group is shared (SY-10).
-                    LaunchedEffect(shared) {
+                    val suggests by
+                        remember(group) {
+                                graph.groups.group(group).map { replayed ->
+                                    replayed?.series?.values.orEmpty().any { series ->
+                                        !series.deleted &&
+                                            series.segments.any { it.second.mode == Mode.SUGGESTED }
+                                    }
+                                }
+                            }
+                            .collectAsStateWithLifecycle(false)
+                    // Others' changes are told about once a group is shared (SY-10), suggestions
+                    // waiting once it has a series that suggests (RE-12).
+                    LaunchedEffect(shared || suggests) {
                         val notify = Manifest.permission.POST_NOTIFICATIONS
                         if (
-                            shared &&
+                            (shared || suggests) &&
                                 !graph.preferences.askedToNotify &&
                                 context.checkSelfPermission(notify) !=
                                     PackageManager.PERMISSION_GRANTED

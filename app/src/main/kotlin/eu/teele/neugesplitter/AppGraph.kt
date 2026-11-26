@@ -3,6 +3,7 @@ package eu.teele.neugesplitter
 import android.app.Application
 import android.content.Context
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.work.Configuration
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import eu.teele.neugesplitter.backend.s3.Credentials
 import eu.teele.neugesplitter.backend.s3.S3Location
@@ -21,6 +22,8 @@ import eu.teele.neugesplitter.sync.Keyring
 import eu.teele.neugesplitter.sync.LogStore
 import eu.teele.neugesplitter.ui.longDate
 import eu.teele.neugesplitter.ui.sync.ago
+import eu.teele.neugesplitter.work.MORNING
+import eu.teele.neugesplitter.work.Mornings
 import eu.teele.neugesplitter.work.Notifications
 import eu.teele.neugesplitter.work.Syncing
 import eu.teele.neugesplitter.work.WorkPolls
@@ -29,6 +32,7 @@ import java.nio.channels.FileChannel
 import java.security.SecureRandom
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -69,6 +73,8 @@ class AppGraph(context: Context) {
 
     val notifications = Notifications(context, groups) { shown }
 
+    val mornings = Mornings(context)
+
     /** The backend at a location, given its secret key. */
     val stores: (BackendSettings, String) -> LogStore = { at, secretKey ->
         S3LogStore(
@@ -98,7 +104,11 @@ class AppGraph(context: Context) {
             now = ::now,
             stores = stores,
             polls = WorkPolls(context),
-            received = notifications::received,
+            received = {
+                notifications.received(it)
+                // Another member may have made one due; before the morning, the morning tells it.
+                notifications.suggested(it, today(), LocalTime.now() >= MORNING)
+            },
         )
 
     private val random = SecureRandom()
@@ -140,14 +150,19 @@ class AppGraph(context: Context) {
     fun now(): Instant = Instant.now()
 }
 
-class Neugesplitter : Application() {
+class Neugesplitter : Application(), Configuration.Provider {
 
     val graph by lazy { AppGraph(this) }
+
+    // WorkManager starts on demand, when first asked for, with this configuration.
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().build()
 
     override fun onCreate() {
         super.onCreate()
         graph.notifications.channel()
         graph.syncing.start()
+        graph.scope.launch { graph.mornings.schedule() }
         val locale = resources.configuration.locales[0]
         // Loading the locale's date data takes the main thread over 100 ms otherwise.
         graph.scope.launch {

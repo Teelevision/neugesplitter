@@ -622,6 +622,9 @@
         <item quantity="one">+%d more</item>
         <item quantity="other">+%d more</item>
     </plurals>
+    <string name="suggestions_channel">Suggestions waiting</string>
+    <string name="suggestions_channel_description">Recurring entries that wait for someone to confirm them, told in the morning they fall due</string>
+    <string name="suggestion_line">%1$s, %2$s, due %3$s</string>
 
     <!-- Activity -->
     <string name="expand">Expand</string>

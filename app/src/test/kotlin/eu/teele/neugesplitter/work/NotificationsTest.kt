@@ -10,16 +10,23 @@ import eu.teele.neugesplitter.domain.entry.Side
 import eu.teele.neugesplitter.domain.event.Event
 import eu.teele.neugesplitter.domain.group.Group
 import eu.teele.neugesplitter.domain.group.Member
+import eu.teele.neugesplitter.domain.recurrence.Interval
+import eu.teele.neugesplitter.domain.recurrence.Mode
+import eu.teele.neugesplitter.domain.recurrence.Segment
+import eu.teele.neugesplitter.domain.recurrence.Template
 import eu.teele.neugesplitter.domain.value.Amount
 import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.domain.value.EntryId
 import eu.teele.neugesplitter.domain.value.EventId
 import eu.teele.neugesplitter.domain.value.GroupId
 import eu.teele.neugesplitter.domain.value.MemberId
+import eu.teele.neugesplitter.domain.value.SeriesId
 import eu.teele.neugesplitter.storage.Database
 import eu.teele.neugesplitter.storage.GroupRepository
+import eu.teele.neugesplitter.ui.formatted
 import eu.teele.neugesplitter.ui.receive
 import java.time.Instant
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -196,6 +203,113 @@ class NotificationsTest {
         notifications.forget(trip)
         assertTrue(posted.isEmpty())
         received()
+        assertEquals(1, posted.size)
+    }
+
+    /** Ben's rent, suggested on the 7th of every month since September (RE-3). */
+    private fun suggesting() {
+        val entry =
+            Entry(
+                id = EntryId.parse(id(0x300)),
+                kind = Kind.EXPENSE,
+                description = "Rent",
+                date = today,
+                amount = Amount.ofUnits(900_000_000L),
+                payers = Side.Equal(listOf(ben.id)),
+                beneficiaries = Side.Equal(listOf(anna.id, ben.id)),
+            )
+        val monthly = Segment(Interval.MonthlyOn(setOf(7)), Mode.SUGGESTED, Template.of(entry))
+        groups.append(
+            trip,
+            listOf(Event.SeriesCreated(eventId(), ben.id, at, rent, september, monthly)),
+            today,
+        )
+    }
+
+    private val rent = SeriesId.parse(id(0x400))
+    private val september = EntryDate.parse("2026-09-07")
+
+    private fun suggested(alert: Boolean = true) = notifications.suggested(trip, today, alert)
+
+    private fun line(due: String) =
+        "Rent, ${formatted(Amount.ofUnits(900_000_000L), groups.load(trip)!!.scale, Locale.US)}, due $due"
+
+    private val Notification.lines
+        get() = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)!!.map { it.toString() }
+
+    @Test
+    fun `suggestions waiting are told about apart, newest due first (RE-12)`() {
+        suggesting()
+        suggested()
+        val notification = posted.single()
+        assertEquals("suggestions", notification.channelId)
+        val extras = notification.extras
+        assertEquals("🏖 Trip", extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals(
+            "2 suggestions are waiting",
+            extras.getCharSequence(Notification.EXTRA_TEXT).toString(),
+        )
+        assertEquals(listOf(line("Oct 7, 2026"), line("Sep 7, 2026")), notification.lines)
+        assertTrue(notification.actions.isNullOrEmpty())
+        val tapped = shadowOf(notification.contentIntent).savedIntent
+        assertEquals(trip.hex, tapped.getStringExtra(MainActivity.GROUP))
+    }
+
+    @Test
+    fun `a suggestion goes off once, and not before the morning (RE-12)`() {
+        suggesting()
+        suggested(alert = false)
+        assertTrue(posted.isEmpty())
+        suggested()
+        assertEquals(1, posted.size)
+        notifications.clear()
+        suggested()
+        assertTrue(posted.isEmpty())
+    }
+
+    @Test
+    fun `a suggestion decided elsewhere leaves the notification, the last takes it (RE-12)`() {
+        suggesting()
+        suggested()
+        groups.append(
+            trip,
+            listOf(Event.OccurrenceConfirmed(eventId(), anna.id, at, rent, today)),
+            today,
+        )
+        suggested(alert = false)
+        val left = posted.single()
+        assertEquals(listOf(line("Sep 7, 2026")), left.lines)
+        assertEquals(
+            line("Sep 7, 2026"),
+            left.extras.getCharSequence(Notification.EXTRA_TEXT).toString(),
+        )
+        groups.append(
+            trip,
+            listOf(Event.OccurrenceDeleted(eventId(), anna.id, at, rent, september)),
+            today,
+        )
+        suggested(alert = false)
+        assertTrue(posted.isEmpty())
+    }
+
+    @Test
+    fun `no suggestion is told while the app is on screen, nor once it is left (RE-12)`() {
+        suggesting()
+        shown = true
+        suggested()
+        assertTrue(posted.isEmpty())
+        shown = false
+        suggested()
+        assertTrue(posted.isEmpty())
+    }
+
+    @Test
+    fun `forgetting a group takes back its suggestions told (GR-11, RE-12)`() {
+        suggesting()
+        suggested()
+        notifications.forget(trip)
+        assertTrue(posted.isEmpty())
+        suggested()
         assertEquals(1, posted.size)
     }
 }

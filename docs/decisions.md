@@ -292,6 +292,10 @@ are described in [sync-design.md](sync-design.md).
   received from another installation after joining, so the user's own changes on
   a second phone count too, while the history a group brings along when joining
   does not.
+- **When are suggestions waiting told about?** From 8:00 local time, by a check
+  each morning and by background polls after it (RE-12), so that a suggestion
+  falling due at midnight does not wake anyone; one notification per group,
+  apart from changes, and without actions, since deciding one wants its details.
 - **Is it recorded which installation acts as which member?** No, and no event
   mentions an installation. The choice made at setup (BE-6) stays on the device,
   and authorship is whatever the app writes into the event (event-model section

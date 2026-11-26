@@ -314,7 +314,17 @@ Activity; its **Mark all as read** marks what it told about as seen and takes it
 back, leaving anything received since unseen (HI-7). What was on a notification
 swiped away stays unseen but is left out of the group's next notification, and
 so out of what that one marks as read. The app asks for the permission once, the
-first time a shared group is opened.
+first time a shared group, or one with a series that suggests, is opened.
+
+Suggestions waiting are told apart, on their own channel, one **notification**
+per group (RE-12): the group's emoji and name, one line per suggestion ("Rent,
+€900.00, due Oct 7, 2026"), newest due first, and no actions; tapping it opens
+the group on Activity. A check each morning at 8:00, and each background poll
+after that hour, sets it off for suggestions not told about yet; before 8:00 a
+poll only updates one already showing. A suggestion decided meanwhile, here or
+by another member, drops off it, and the last takes it back. Swiped away, it
+stays away until a new suggestion falls due. Nothing is told while the app is on
+screen.
 
 ### To-dos
 

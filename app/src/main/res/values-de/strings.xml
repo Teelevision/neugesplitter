@@ -616,6 +616,9 @@
         <item quantity="one">+%d weitere</item>
         <item quantity="other">+%d weitere</item>
     </plurals>
+    <string name="suggestions_channel">Wartende Vorschläge</string>
+    <string name="suggestions_channel_description">Wiederkehrende Einträge, die auf Bestätigung warten, gemeldet am Morgen ihres Fälligkeitstags</string>
+    <string name="suggestion_line">%1$s, %2$s, fällig am %3$s</string>
 
     <!-- Activity -->
     <string name="expand">Ausklappen</string>
