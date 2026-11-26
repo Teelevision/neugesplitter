@@ -419,6 +419,32 @@ class SyncingTest {
     }
 
     @Test
+    fun `an archived group is neither polled nor fetched on opening, until taken out (GR-13)`() {
+        created()
+        val syncing = syncing()
+        runBlocking { syncing.connect(trip, settings, "secret") }
+        settled { it.waiting == 0L }
+
+        runBlocking { syncing.archive(trip, true) }
+        assertNull(polls.scheduled[trip])
+        syncing.interval(trip, 15.minutes)
+        assertNull(polls.scheduled[trip])
+        restart()
+        val lists = bucket.lists
+        val restarted = syncing()
+        restarted.start()
+        restarted.opened()
+        polls.schedule(trip, 15.minutes)
+        runBlocking { restarted.poll(trip) }
+        Thread.sleep(200)
+        assertNull(polls.scheduled[trip])
+        assertEquals(lists, bucket.lists)
+
+        runBlocking { restarted.archive(trip, false) }
+        assertEquals(15.minutes, polls.scheduled[trip])
+    }
+
+    @Test
     fun `forgetting a group stops its sync, its polls and its secrets (GR-11)`() {
         created()
         val syncing = syncing()

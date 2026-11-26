@@ -1,0 +1,4 @@
+-- Version 9 could not archive a group, so none is archived.
+CREATE TABLE archive (
+    group_id TEXT NOT NULL PRIMARY KEY
+);

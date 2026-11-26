@@ -161,6 +161,9 @@
     <string name="undo">Rückgängig</string>
     <string name="edit">Bearbeiten</string>
     <string name="duplicate">Duplizieren</string>
+    <string name="archive">Archivieren</string>
+    <string name="unarchive">Archivierung aufheben</string>
+    <string name="archived_groups">Archiviert (%d)</string>
     <string name="more_options">Weitere Optionen</string>
 
     <!-- Entry editor and detail -->

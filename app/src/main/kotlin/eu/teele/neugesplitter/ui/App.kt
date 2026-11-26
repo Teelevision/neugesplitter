@@ -313,7 +313,11 @@ fun App(graph: AppGraph, notified: String? = null, onNotifiedTaken: () -> Unit =
                                 graph::identifier,
                                 graph::today,
                                 graph::now,
-                            )
+                                graph.syncing::archive,
+                            ) {
+                                graph.syncing.forget(it)
+                                graph.notifications.forget(it)
+                            }
                         },
                         onNewGroup = { stack.add(NewGroup) },
                         onJoin = { stack.add(JoinGroup) },

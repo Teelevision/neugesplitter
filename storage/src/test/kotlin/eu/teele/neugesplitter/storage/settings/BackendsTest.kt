@@ -143,7 +143,14 @@ class BackendsTest {
             val old = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
             Database.Schema.create(old)
             for (table in
-                listOf("log_object", "backend_settings", "sync_state", "unseen", "dismissal")) {
+                listOf(
+                    "log_object",
+                    "backend_settings",
+                    "sync_state",
+                    "unseen",
+                    "dismissal",
+                    "archive",
+                )) {
                 old.execute(null, "DROP TABLE $table", 0)
             }
             old.execute(

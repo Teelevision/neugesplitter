@@ -43,6 +43,12 @@ class GroupListViewModel(
     private val identifier: () -> String,
     private val today: () -> EntryDate,
     private val now: () -> Instant,
+    /** Archives a group on this installation, or takes it out (GR-13). */
+    private val archive: suspend (GroupId, Boolean) -> Unit = { id, archived ->
+        repository.archive(id, archived)
+    },
+    /** Stops syncing a deleted group and forgets its secrets and notifications. */
+    private val forget: (GroupId) -> Unit = {},
 ) : ViewModel() {
 
     private val selected = MutableStateFlow(emptySet<GroupId>())
@@ -91,7 +97,23 @@ class GroupListViewModel(
     fun deleteSelected() {
         val doomed = state.value.selected
         selected.value = emptySet()
-        viewModelScope.launch(Dispatchers.IO) { doomed.forEach(repository::delete) }
+        viewModelScope.launch(Dispatchers.IO) {
+            doomed.forEach {
+                repository.delete(it)
+                forget(it)
+            }
+        }
+    }
+
+    /**
+     * Archives the selected groups on this installation, or takes them out if every one of them is
+     * archived already (GR-13).
+     */
+    fun archiveSelected() {
+        val chosen = state.value.groups.orEmpty().filter { it.id in state.value.selected }
+        val archived = chosen.any { !it.archived }
+        selected.value = emptySet()
+        viewModelScope.launch(Dispatchers.IO) { chosen.forEach { archive(it.id, archived) } }
     }
 
     /**

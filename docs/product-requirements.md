@@ -115,7 +115,8 @@ where the implementation genuinely has a choice.
 - **GR-11** (Core): A user MUST be able to delete a group from their own device,
   with an explicit confirmation.
 - **GR-13** (Later): A user MUST be able to archive a group so it is hidden from
-  the main list without being deleted.
+  the main list without being deleted, on their own device only, and to take it
+  out of the archive again.
 
 ### 4.3 Backends and Sharing
 

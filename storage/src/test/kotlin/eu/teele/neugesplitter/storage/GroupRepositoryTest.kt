@@ -411,6 +411,26 @@ class GroupRepositoryTest {
     }
 
     @Test
+    fun `a group is archived on this installation until taken out, or deleted (GR-13)`() {
+        groups.create(weekend, TODAY)
+        val seen = mutableListOf<List<Boolean>>()
+        runBlocking {
+            groups.list({ TODAY }, Dispatchers.Unconfined).take(3).collect { listed ->
+                seen += listed.map { it.archived }
+                when (seen.size) {
+                    1 -> groups.archive(trip, true)
+                    2 -> groups.archive(trip, false)
+                }
+            }
+        }
+        assertEquals(listOf(listOf(false), listOf(true), listOf(false)), seen)
+
+        groups.archive(trip, true)
+        groups.delete(trip)
+        assertFalse(groups.archived(trip))
+    }
+
+    @Test
     fun `an entry the member acted as is on neither side of changes no balance of theirs (BA-7)`() {
         val log =
             Log(BEN, trip)

@@ -14,6 +14,7 @@ import eu.teele.neugesplitter.storage.settings.SyncState
  *   acts as none.
  * @property unseen whether it holds changes from another installation not seen yet (HI-5).
  * @property sync how its sync stands (SY-6); null for a group kept only on this device.
+ * @property archived whether it is archived on this installation (GR-13).
  */
 data class ListedGroup(
     val id: GroupId,
@@ -25,4 +26,5 @@ data class ListedGroup(
     val own: Amount?,
     val unseen: Boolean,
     val sync: SyncState?,
+    val archived: Boolean = false,
 )

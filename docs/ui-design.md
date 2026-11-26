@@ -93,13 +93,19 @@ only on this device shows no icon.
 - FAB opens a small menu: **new group**, **join a shared group** or **import
   from file**.
 - Tap opens the group at its Overview.
-- Long press selects, for the two bulk-ish actions worth having: archive (GR-13,
-  later) and delete (GR-11). With one group selected, **duplicate** copies its
-  whole history into a new group kept only on this device, with the same member
-  acting and none of the backend, so that something can be tried on the copy. It
-  first asks for the name, prefilled with "Trip (copy)", or "Trip (copy 2)" and
-  on once that is taken, and can still be cancelled there; while copying, a
-  dialog with a progress bar shows that it's working.
+- Long press selects, for the bulk-ish actions worth having: **archive** (GR-13)
+  and delete (GR-11). With one group selected, **duplicate** copies its whole
+  history into a new group kept only on this device, with the same member acting
+  and none of the backend, so that something can be tried on the copy. It first
+  asks for the name, prefilled with "Trip (copy)", or "Trip (copy 2)" and on
+  once that is taken, and can still be cancelled there; while copying, a dialog
+  with a progress bar shows that it's working.
+- Archived groups are kept under a fold, **Archived (n)**, after the others,
+  closed at first. Archiving is this installation's alone and syncs nothing. An
+  archived group opens and works as any other, and what is changed in it still
+  goes up, but it is not polled in the background or fetched when the app opens,
+  and nothing about it is notified. Selected there, the archive action takes it
+  out again; delete works as anywhere.
 - Overflow: **export** and app settings.
 - Empty state: one line explaining that a group can be local or shared, and the
   three FAB choices spelled out as buttons.

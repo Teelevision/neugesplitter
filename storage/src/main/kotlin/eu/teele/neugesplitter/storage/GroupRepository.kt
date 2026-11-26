@@ -256,7 +256,8 @@ class GroupRepository(private val driver: SqlDriver) {
                 haltedAt,
                 halt,
                 failure,
-                waiting ->
+                waiting,
+                archived ->
                 ListedGroup(
                     id = GroupId.parse(id),
                     name = name,
@@ -281,6 +282,7 @@ class GroupRepository(private val driver: SqlDriver) {
                                 failure = failure?.let(Failure::valueOf),
                                 waiting = waiting,
                             ),
+                    archived = archived,
                 )
             }
             .asFlow()
@@ -539,6 +541,14 @@ class GroupRepository(private val driver: SqlDriver) {
     fun actingAs(id: GroupId): MemberId? =
         database.actingAsQueries.member(id.hex).executeAsOneOrNull()?.let(MemberId::parse)
 
+    /** Archives group [id] on this installation, or takes it out of the archive (GR-13). */
+    fun archive(id: GroupId, archived: Boolean) {
+        if (archived) database.archiveQueries.archive(id.hex)
+        else database.archiveQueries.forget(id.hex)
+    }
+
+    fun archived(id: GroupId): Boolean = database.archiveQueries.archived(id.hex).executeAsOne()
+
     /** The groups held in part, as a join left before choosing who to act as (BE-6). */
     fun unclaimed(): List<GroupId> =
         database.actingAsQueries.unclaimed().executeAsList().map(GroupId::parse)
@@ -587,8 +597,8 @@ class GroupRepository(private val driver: SqlDriver) {
 
     /**
      * Removes group [id] from this installation: its log, its retained objects, its projection, the
-     * member it acts as, what has been seen of it and its backend (TR-20, GR-11). Its secrets are
-     * [Secrets.forget]'s.
+     * member it acts as, whether it is archived, what has been seen of it and its backend (TR-20,
+     * GR-11). Its secrets are [Secrets.forget]'s.
      */
     fun delete(id: GroupId) {
         database.transaction {
@@ -596,6 +606,7 @@ class GroupRepository(private val driver: SqlDriver) {
             forgotten(id)
             database.logObjectQueries.forget(id.hex)
             database.actingAsQueries.forget(id.hex)
+            database.archiveQueries.forget(id.hex)
             database.backendSettingsQueries.forget(id.hex)
             database.syncStateQueries.forget(id.hex)
             database.unseenQueries.forget(id.hex)
@@ -610,6 +621,7 @@ class GroupRepository(private val driver: SqlDriver) {
             database.eventRowQueries.forgetAll()
             database.logObjectQueries.forgetAll()
             database.actingAsQueries.forgetAll()
+            database.archiveQueries.forgetAll()
             database.backendSettingsQueries.forgetAll()
             database.syncStateQueries.forgetAll()
             database.unseenQueries.forgetAll()

@@ -1,0 +1,21 @@
+-- The groups archived on this installation (GR-13). Local to it, like `acting_as`; no event records
+-- it.
+CREATE TABLE IF NOT EXISTS archive (
+    group_id TEXT NOT NULL PRIMARY KEY
+);
+
+archive:
+INSERT OR IGNORE INTO archive (group_id)
+VALUES (?);
+
+archived:
+SELECT count(*) > 0
+FROM archive
+WHERE group_id = ?;
+
+forget:
+DELETE FROM archive
+WHERE group_id = ?;
+
+forgetAll:
+DELETE FROM archive;

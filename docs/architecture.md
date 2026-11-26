@@ -183,6 +183,7 @@ at the next start, so every group on the device has somebody to act as (BE-6).
 | `event_row`        | no       | group, local order, canonical event JSON text, sync state, object link      |
 | `log_object`       | no       | group, number, batch id (none for a root object), exact bytes               |
 | `acting_as`        | no       | which member this installation writes into `by` (ID-3, format-spec 4.2)     |
+| `archive`          | no       | the groups archived on this installation (GR-13)                            |
 | `backend_settings` | no       | endpoint, bucket, prefix, region, addressing style, access key, sync timing |
 | `sync_state`       | no       | last successful sync, halt state and its reason, the last failure           |
 | `unseen`           | no       | the received events not seen yet on this installation (HI-5, HI-8)          |

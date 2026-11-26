@@ -34,8 +34,10 @@ import eu.teele.neugesplitter.ui.theme.NeugesplitterTheme
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -52,6 +54,7 @@ class GroupListScreenTest {
     private val at = Instant.parse("2026-10-07T12:00:00Z")
     private var events = 0
     private var issued = 0
+    private val forgotten = mutableListOf<GroupId>()
 
     private fun id(n: Int) = "%032x".format(n)
 
@@ -98,7 +101,10 @@ class GroupListScreenTest {
         onExport: (List<GroupId>) -> Unit = {},
         onImport: () -> Unit = {},
     ) {
-        val viewModel = GroupListViewModel(groups, { id(0x500 + issued++) }, { today }, { at })
+        val viewModel =
+            GroupListViewModel(groups, { id(0x500 + issued++) }, { today }, { at }) {
+                forgotten += it
+            }
         compose.setContent {
             NeugesplitterTheme {
                 GroupListScreen(
@@ -268,6 +274,38 @@ class GroupListScreenTest {
         assertNull(groups.load(trip))
         assertNotNull(groups.load(flat))
         compose.onNodeWithText("Flat").assertExists()
+        compose.waitUntil(5_000) { forgotten == listOf(trip) }
+    }
+
+    @Test
+    fun `an archived group is kept under a fold, and taken out or deleted from there (GR-13)`() {
+        seed(trip, "Trip")
+        seed(flat, "Flat")
+        show()
+        waitForText("Trip")
+        compose.onNodeWithText("Trip").performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Archive").performClick()
+        waitForText("Archived (1)")
+        compose.onNodeWithText("Trip").assertDoesNotExist()
+        assertTrue(groups.archived(trip))
+
+        compose.onNodeWithText("Archived (1)").performClick()
+        compose.onNodeWithText("Trip").performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Archive").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Unarchive").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Archived (1)").fetchSemanticsNodes().isEmpty()
+        }
+        assertFalse(groups.archived(trip))
+
+        groups.archive(flat, true)
+        waitForText("Archived (1)")
+        compose.onNodeWithText("Flat").performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Delete").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.waitUntil(5_000) { groups.load(flat) == null }
+        compose.onNodeWithText("Archived (1)").assertDoesNotExist()
+        compose.onNodeWithText("Trip").assertExists()
     }
 
     @Test

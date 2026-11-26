@@ -77,9 +77,9 @@ class Syncing(
     private val joining = Mutex()
 
     /**
-     * Starts every group shared already: what is recorded goes up, and each is polled in the
-     * background. A process started only to poll makes no request beyond the poll's own. What a
-     * join left before anybody was chosen is removed first (BE-6).
+     * Starts every group shared already: what is recorded goes up, and each not archived is polled
+     * in the background (GR-13). A process started only to poll makes no request beyond the poll's
+     * own. What a join left before anybody was chosen is removed first (BE-6).
      */
     fun start() {
         scope.launch(context) {
@@ -91,27 +91,46 @@ class Syncing(
         }
     }
 
-    /** Fetches what others wrote meanwhile into every shared group, once per process (SY-2). */
+    /**
+     * Fetches what others wrote meanwhile into every shared group not archived, once per process
+     * (SY-2, GR-13).
+     */
     fun opened() {
         if (opened.getAndSet(true)) return
-        scope.launch(context) { groups.backends.connected().forEach { runner(it).debounce.now() } }
+        scope.launch(context) {
+            groups.backends.connected().filterNot(groups::archived).forEach {
+                runner(it).debounce.now()
+            }
+        }
     }
 
     /**
      * Runs a pass over group [id] and returns once it has ended, as a background poll does (TR-9).
-     * A group no longer shared is polled no more.
+     * A group no longer shared, or archived, is polled no more.
      */
     suspend fun poll(id: GroupId) =
         withContext(context) {
-            if (groups.backends.settings(id) == null) return@withContext polls.cancel(id)
+            if (groups.backends.settings(id) == null || groups.archived(id)) {
+                return@withContext polls.cancel(id)
+            }
             runner(id).pass()
         }
 
     /** Has group [id] polled at most every [interval] from now on (SY-13). */
     fun interval(id: GroupId, interval: Duration) {
         groups.backends.setInterval(id, interval)
-        polls.schedule(id, interval)
+        if (!groups.archived(id)) polls.schedule(id, interval)
     }
+
+    /**
+     * Archives group [id] on this installation, or takes it out (GR-13). An archived group is not
+     * polled in the background; what is changed in it still goes up.
+     */
+    suspend fun archive(id: GroupId, archived: Boolean) =
+        withContext(context) {
+            groups.archive(id, archived)
+            schedule(id)
+        }
 
     /**
      * A new encrypted group's key and root object, locked with [passphrase] (format-spec 5.1). It
@@ -282,6 +301,7 @@ class Syncing(
     }
 
     private suspend fun schedule(id: GroupId) {
+        if (groups.archived(id)) return polls.cancel(id)
         polls.schedule(id, groups.backends.interval(id, context).first() ?: return)
     }
 

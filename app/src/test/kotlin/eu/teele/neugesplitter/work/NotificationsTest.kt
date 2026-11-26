@@ -312,4 +312,20 @@ class NotificationsTest {
         suggested()
         assertEquals(1, posted.size)
     }
+
+    @Test
+    fun `nothing is told about a group archived, and its suggestions go (GR-13, SY-10, RE-12)`() {
+        suggesting()
+        suggested()
+        groups.archive(trip, true)
+        suggested()
+        assertTrue(posted.isEmpty())
+        receive(1, "Dinner")
+        received()
+        assertTrue(posted.isEmpty())
+
+        groups.archive(trip, false)
+        suggested()
+        assertTrue(posted.isEmpty())
+    }
 }

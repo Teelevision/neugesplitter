@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.first
  * (SY-10): one notification per group, listing what is not seen yet and was not on one swiped away,
  * newest first, which opening the app clears. Each change is told about once; while the app is on
  * screen, Activity shows them instead (HI-5). Suggestions waiting are told about apart (RE-12).
+ * Nothing is told about a group archived (GR-13).
  */
 class Notifications(
     private val context: Context,
@@ -66,7 +67,7 @@ class Notifications(
         val newest = unseen.maxOrNull() ?: return
         if (newest <= told.getInt(id.hex, -1)) return
         told.edit().putInt(id.hex, newest).apply()
-        if (shown() || !manager.areNotificationsEnabled()) return
+        if (shown() || groups.archived(id) || !manager.areNotificationsEnabled()) return
         val group = groups.load(id) ?: return
         val events = groups.events(id)
         val fresh = unseen.mapNotNullTo(mutableSetOf()) { events.getOrNull(it)?.id }
@@ -133,6 +134,7 @@ class Notifications(
      * decided meanwhile, and goes once none are left. Swiped away, it stays away until a new one.
      */
     fun suggested(id: GroupId, today: EntryDate, alert: Boolean) {
+        if (groups.archived(id)) return manager.cancel(id.hex, SUGGESTED)
         val group = groups.load(id) ?: return
         val waiting = group.occurrences(today).filter { it.pending }.sortedByDescending { it.due }
         val keys = waiting.mapTo(mutableSetOf()) { "${it.series.hex}:${it.due}" }

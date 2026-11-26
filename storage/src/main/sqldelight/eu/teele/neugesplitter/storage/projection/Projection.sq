@@ -260,8 +260,8 @@ WHERE group_id = ? AND pending = 1;
 
 -- The group list (ui-design 3): each group, how many entries it holds that count, the settled
 -- balance of the member this installation acts as in it (BA-7), whether it holds changes not seen
--- yet (HI-5) and how its sync stands, if it is shared (SY-6). A group being joined, with nobody
--- chosen to act as yet, is not this installation's yet (BE-6).
+-- yet (HI-5) and how its sync stands, if it is shared (SY-6), and whether it is archived here (GR-13).
+-- A group being joined, with nobody chosen to act as yet, is not this installation's yet (BE-6).
 listed:
 SELECT
     g.id,
@@ -286,7 +286,8 @@ SELECT
     y.failure,
     (SELECT count(*)
      FROM event_row r
-     WHERE r.group_id = g.id AND r.object_number IS NULL) AS waiting
+     WHERE r.group_id = g.id AND r.object_number IS NULL) AS waiting,
+    EXISTS (SELECT 1 FROM archive x WHERE x.group_id = g.id) AS archived
 FROM group_row g
 JOIN acting_as a ON a.group_id = g.id
 LEFT JOIN balance b ON b.group_id = g.id AND b.member = a.member

@@ -3,6 +3,7 @@ package eu.teele.neugesplitter.ui.grouplist
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,6 +86,7 @@ fun GroupListScreen(
     var adding by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
     var naming by rememberSaveable { mutableStateOf<String?>(null) }
+    var showArchived by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(enabled = selecting) { viewModel.clearSelection() }
 
@@ -132,6 +134,23 @@ fun GroupListScreen(
                                     Icon(
                                         painterResource(R.drawable.ic_content_copy),
                                         stringResource(R.string.duplicate),
+                                    )
+                                }
+                            }
+                            val unarchiving =
+                                state.groups.orEmpty().all {
+                                    it.id !in state.selected || it.archived
+                                }
+                            IconButton(onClick = viewModel::archiveSelected) {
+                                if (unarchiving) {
+                                    Icon(
+                                        painterResource(R.drawable.ic_unarchive),
+                                        stringResource(R.string.unarchive),
+                                    )
+                                } else {
+                                    Icon(
+                                        painterResource(R.drawable.ic_archive),
+                                        stringResource(R.string.archive),
                                     )
                                 }
                             }
@@ -214,24 +233,36 @@ fun GroupListScreen(
         when {
             groups == null -> Unit
             groups.isEmpty() -> Empty(onNewGroup, onJoin, onImport, Modifier.padding(padding))
-            else ->
+            else -> {
+                val (archived, active) = groups.partition { it.archived }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(padding),
                     contentPadding =
                         PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(groups, key = { it.id.hex }) { group ->
-                        GroupCard(
-                            group = group,
-                            selected = group.id in state.selected,
-                            onClick = {
-                                if (selecting) viewModel.toggle(group.id) else onOpen(group.id)
-                            },
-                            onLongClick = { viewModel.toggle(group.id) },
-                        )
+                    fun cards(groups: List<ListedGroup>) =
+                        items(groups, key = { it.id.hex }) { group ->
+                            GroupCard(
+                                group = group,
+                                selected = group.id in state.selected,
+                                onClick = {
+                                    if (selecting) viewModel.toggle(group.id) else onOpen(group.id)
+                                },
+                                onLongClick = { viewModel.toggle(group.id) },
+                            )
+                        }
+                    cards(active)
+                    if (archived.isNotEmpty()) {
+                        item(key = "archived") {
+                            ArchivedHeader(archived.size, showArchived) {
+                                showArchived = !showArchived
+                            }
+                        }
+                        if (showArchived) cards(archived)
                     }
                 }
+            }
         }
     }
 
@@ -353,6 +384,31 @@ private fun Empty(
         OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             Text(stringResource(R.string.import_from_file))
         }
+    }
+}
+
+/** The fold the groups archived on this installation are kept under (GR-13). */
+@Composable
+private fun ArchivedHeader(count: Int, expanded: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.archived_groups, count),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            painterResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

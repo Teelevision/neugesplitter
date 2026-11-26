@@ -163,6 +163,9 @@
     <string name="undo">Undo</string>
     <string name="edit">Edit</string>
     <string name="duplicate">Duplicate</string>
+    <string name="archive">Archive</string>
+    <string name="unarchive">Unarchive</string>
+    <string name="archived_groups">Archived (%d)</string>
     <string name="more_options">More options</string>
 
     <!-- Entry editor and detail -->
