@@ -603,6 +603,12 @@
     <string name="theme_light">Hell</string>
     <string name="theme_dark">Dunkel</string>
     <string name="language">Sprache</string>
+    <string name="app_lock">App-Sperre</string>
+    <string name="app_lock_summary">Fragt beim Öffnen und nach einer Minute außerhalb der App nach Fingerabdruck, Gesicht oder Displaysperre</string>
+    <string name="app_lock_unsecured">Richte zuerst eine Displaysperre auf diesem Gerät ein</string>
+    <string name="app_lock_prompt">Neugesplitter entsperren</string>
+    <string name="app_locked">Neugesplitter ist gesperrt</string>
+    <string name="unlock">Entsperren</string>
     <string name="version">Version</string>
     <string name="licence">Lizenz</string>
     <string name="delete_all">Alle lokalen Daten löschen</string>

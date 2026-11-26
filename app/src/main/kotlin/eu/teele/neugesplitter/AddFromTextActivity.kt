@@ -56,7 +56,7 @@ class AddFromTextActivity : ComponentActivity() {
             return
         }
         val graph = (application as Neugesplitter).graph
-        themed(graph) { AddFromText(graph, text, onDone = ::finish) }
+        themed(graph, onLeave = ::finish) { AddFromText(graph, text, onDone = ::finish) }
     }
 }
 

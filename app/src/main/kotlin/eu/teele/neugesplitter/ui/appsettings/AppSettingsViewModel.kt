@@ -12,16 +12,24 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The settings of the app as a whole, and removing everything it holds (UX-3, UX-5, PR-9). */
+/**
+ * The settings of the app as a whole, and removing everything it holds (UX-3, UX-5, PR-9, PR-13).
+ */
 class AppSettingsViewModel(
     private val repository: GroupRepository,
     private val preferences: Preferences,
     private val languages: Languages,
     /** Stops every sync and forgets every secret. */
     private val forgetAll: () -> Unit = {},
+    /** Whether the device has a screen lock, without which the app lock cannot be turned on. */
+    val secured: () -> Boolean = { true },
 ) : ViewModel() {
 
     val theme: StateFlow<Theme> = preferences.theme
+
+    val appLock: StateFlow<Boolean> = preferences.appLock
+
+    fun appLock(on: Boolean) = preferences.appLock(on)
 
     private val _language = MutableStateFlow(languages.current)
 

@@ -59,6 +59,8 @@ class AppGraph(context: Context) {
 
     val preferences = Preferences(context)
 
+    val lock = Lock({ preferences.appLock.value })
+
     val languages: Languages = SystemLanguages(context)
 
     /** Work that outlives any screen. */

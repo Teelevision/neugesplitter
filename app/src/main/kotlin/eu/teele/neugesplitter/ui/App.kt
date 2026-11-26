@@ -44,6 +44,7 @@ import eu.teele.neugesplitter.domain.value.EventId
 import eu.teele.neugesplitter.domain.value.GroupId
 import eu.teele.neugesplitter.domain.value.MemberId
 import eu.teele.neugesplitter.domain.value.SeriesId
+import eu.teele.neugesplitter.secured
 import eu.teele.neugesplitter.ui.activity.ActivityScreen
 import eu.teele.neugesplitter.ui.activity.ActivityViewModel
 import eu.teele.neugesplitter.ui.activity.dueTodos
@@ -394,6 +395,7 @@ fun App(graph: AppGraph, notified: String? = null, onNotifiedTaken: () -> Unit =
                                     graph.syncing.forgetAll()
                                     graph.notifications.forgetAll()
                                 },
+                                context.applicationContext::secured,
                             )
                         },
                         version = version,

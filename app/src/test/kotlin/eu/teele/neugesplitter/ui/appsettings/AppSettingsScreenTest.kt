@@ -4,9 +4,12 @@ import android.os.Looper
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -29,8 +32,10 @@ import eu.teele.neugesplitter.ui.theme.NeugesplitterTheme
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -79,8 +84,8 @@ class AppSettingsScreenTest {
         groups.create(created, today)
     }
 
-    private fun show() {
-        val viewModel = AppSettingsViewModel(groups, preferences, languages)
+    private fun show(secured: Boolean = true) {
+        val viewModel = AppSettingsViewModel(groups, preferences, languages, secured = { secured })
         compose.setContent {
             NeugesplitterTheme {
                 AppSettingsScreen(
@@ -152,6 +157,31 @@ class AppSettingsScreenTest {
     }
 
     @Test
+    fun `the app lock is off until switched on, and is kept (PR-13)`() {
+        show()
+        compose.onNode(isToggleable()).assertIsOff()
+        compose.onNodeWithText("after a minute away", substring = true).assertExists()
+
+        compose.onNodeWithText("App lock").performClick()
+        compose.onNode(isToggleable()).assertIsOn()
+        assertTrue(Preferences(RuntimeEnvironment.getApplication()).appLock.value)
+
+        compose.onNodeWithText("App lock").performClick()
+        assertFalse(Preferences(RuntimeEnvironment.getApplication()).appLock.value)
+    }
+
+    @Test
+    fun `without a screen lock the app lock cannot be switched on, only off (PR-13)`() {
+        show(secured = false)
+        compose.onNodeWithText("Set up a screen lock on this device first").assertExists()
+        compose.onNode(isToggleable()).assertIsNotEnabled()
+
+        preferences.appLock(true)
+        compose.onNode(isToggleable()).assertIsEnabled().performClick()
+        assertFalse(preferences.appLock.value)
+    }
+
+    @Test
     fun `the version and the licence are shown`() {
         show()
         compose.onNodeWithText("1.2.3").assertExists()
@@ -186,6 +216,7 @@ class AppSettingsScreenTest {
         seed(0x10, "Trip")
         seed(0x20, "Flat")
         preferences.theme(Theme.DARK)
+        preferences.appLock(true)
         languages.current = "de"
         for (group in listOf(0x10, 0x20)) assertNotNull(groups.load(GroupId.parse(id(group))))
         show()
@@ -201,6 +232,7 @@ class AppSettingsScreenTest {
         assertEquals(1, deleted)
         for (group in listOf(0x10, 0x20)) assertNull(groups.load(GroupId.parse(id(group))))
         assertEquals(Theme.SYSTEM, Preferences(RuntimeEnvironment.getApplication()).theme.value)
+        assertFalse(Preferences(RuntimeEnvironment.getApplication()).appLock.value)
         assertNull(languages.current)
     }
 }

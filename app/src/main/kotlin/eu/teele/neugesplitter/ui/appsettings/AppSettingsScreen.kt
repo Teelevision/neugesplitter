@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,6 +24,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -40,9 +42,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.teele.neugesplitter.R
 import eu.teele.neugesplitter.Theme
@@ -55,8 +60,8 @@ private enum class Dialog {
 }
 
 /**
- * The app's theme and language, what it is and is built with, and how everything it holds is
- * removed from this device (ui-design 3, UX-3, UX-5, PR-9).
+ * The app's theme, language and lock, what it is and is built with, and how everything it holds is
+ * removed from this device (ui-design 3, UX-3, UX-5, PR-9, PR-13).
  *
  * @param version the app's version name.
  * @param onDeleted called once everything is gone from this device.
@@ -73,6 +78,10 @@ fun AppSettingsScreen(
 ) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val language by viewModel.language.collectAsStateWithLifecycle()
+    val locking by viewModel.appLock.collectAsStateWithLifecycle()
+    // A screen lock may have been set up in the system's settings meanwhile.
+    var secured by remember { mutableStateOf(viewModel.secured()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { secured = viewModel.secured() }
     var dialog by rememberSaveable { mutableStateOf<Dialog?>(null) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var typed by rememberSaveable { mutableStateOf("") }
@@ -117,6 +126,30 @@ fun AppSettingsScreen(
                 stringResource(R.string.language),
                 stringResource(language.label),
                 onClick = { dialog = Dialog.LANGUAGE },
+            )
+
+            // Off and with no screen lock to ask for, it could only shut the user out.
+            val lockable = locking || secured
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.app_lock)) },
+                supportingContent = {
+                    Text(
+                        stringResource(
+                            if (lockable) R.string.app_lock_summary else R.string.app_lock_unsecured
+                        )
+                    )
+                },
+                trailingContent = {
+                    Switch(checked = locking, onCheckedChange = null, enabled = lockable)
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier =
+                    Modifier.toggleable(
+                        value = locking,
+                        enabled = lockable,
+                        role = Role.Switch,
+                        onValueChange = viewModel::appLock,
+                    ),
             )
 
             SettingRow(stringResource(R.string.version), version)

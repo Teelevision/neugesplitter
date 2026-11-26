@@ -50,6 +50,16 @@ class Preferences(context: Context) {
         _theme.value = theme
     }
 
+    private val _appLock = MutableStateFlow(store.getBoolean(APP_LOCK, false))
+
+    /** Whether the app asks for the device's biometrics or screen lock (PR-13). */
+    val appLock: StateFlow<Boolean> = _appLock
+
+    fun appLock(on: Boolean) {
+        store.edit().putBoolean(APP_LOCK, on).apply()
+        _appLock.value = on
+    }
+
     /** The group open when the app was last left, as hex, which a fresh start opens again. */
     var lastGroup: String?
         get() = store.getString(LAST_GROUP, null)
@@ -64,10 +74,12 @@ class Preferences(context: Context) {
     fun clear() {
         store.edit().clear().apply()
         _theme.value = Theme.SYSTEM
+        _appLock.value = false
     }
 
     private companion object {
         const val THEME = "theme"
+        const val APP_LOCK = "app_lock"
         const val LAST_GROUP = "last_group"
         const val ASKED_TO_NOTIFY = "asked_to_notify"
     }

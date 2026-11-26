@@ -112,11 +112,12 @@ only on this device shows no icon.
 
 ### App settings
 
-Theme (UX-3), language (UX-5), app lock (PR-13, optional), and **delete all
-local data** (PR-9) as the last setting, in error colour, behind a typed
-confirmation. About, licence, and the version. Below them all, the third-party
-licences on a screen of their own, each opening its full licence text, the word
-lists' attribution among them (NOTICE).
+Theme (UX-3), language (UX-5), app lock (PR-13, a switch that needs a screen
+lock on the device; locked, the app shows only an unlock button over it), and
+**delete all local data** (PR-9) as the last setting, in error colour, behind a
+typed confirmation. About, licence, and the version. Below them all, the
+third-party licences on a screen of their own, each opening its full licence
+text, the word lists' attribution among them (NOTICE).
 
 ### New group
 

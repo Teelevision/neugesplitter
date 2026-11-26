@@ -584,6 +584,15 @@ are described in [sync-design.md](sync-design.md).
   reader understands without a legend. Percentiles would hide a single outlier
   that the lowest and highest show, which in a group's spending — rent once a
   month, a holiday once a year — is usually what the reader is looking for.
+- **How does the app lock behave?** (PR-13) It asks for the device's own
+  biometrics or screen lock through the system prompt, so the app keeps no PIN
+  of its own. It closes when the app starts and once every screen of the app has
+  been away for a minute, which leaves room for a file picker or the system's
+  credential screen. The app stays as it was under the lock screen, so nothing
+  typed is lost, and recents show no picture of it. A device with no screen lock
+  is let in, because the lock could otherwise only shut its owner out; it cannot
+  be switched on there. It guards the screens only: notifications and the
+  database are as without it (TR-21).
 
 ## Open Questions
 
