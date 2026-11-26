@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.teele.neugesplitter.R
 import eu.teele.neugesplitter.domain.group.Member
+import eu.teele.neugesplitter.domain.value.GroupId
 import eu.teele.neugesplitter.domain.value.MemberId
 import eu.teele.neugesplitter.ui.ChoiceDialog
 import eu.teele.neugesplitter.ui.ColourPicker
@@ -60,6 +61,7 @@ private enum class Dialog {
     PARTICIPANTS,
     INTERVAL,
     DELAY,
+    UNSHARE,
     DELETE,
 }
 
@@ -81,6 +83,7 @@ private enum class Field {
  * shows at once and is written on leaving the screen or the app.
  *
  * @param onDeleted called once the group is gone from this device.
+ * @param onUnshared called with the local group that took the shared one's place (BE-17).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,6 +92,7 @@ fun GroupSettingsScreen(
     onBack: () -> Unit,
     onDeleted: () -> Unit,
     modifier: Modifier = Modifier,
+    onUnshared: (GroupId) -> Unit = {},
     /** Opens backend setup: to share the group, or to give its location a new secret. */
     onBackend: () -> Unit = {},
     /** Exports the group to a file (DA-3). */
@@ -248,6 +252,16 @@ fun GroupSettingsScreen(
                     onClick = onExport,
                 )
             }
+            if (state.backend != null) {
+                item(key = "unshare") {
+                    SettingRow(
+                        stringResource(R.string.unshare),
+                        stringResource(R.string.unshare_summary),
+                        onClick = { dialog = Dialog.UNSHARE },
+                        headlineColour = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
             item(key = "delete") {
                 SettingRow(
                     stringResource(R.string.delete_group_device),
@@ -299,6 +313,28 @@ fun GroupSettingsScreen(
                     note = stringResource(R.string.sync_delay_note),
                 )
             }
+        Dialog.UNSHARE ->
+            AlertDialog(
+                onDismissRequest = close,
+                title = { Text(stringResource(R.string.unshare_title)) },
+                text = { Text(stringResource(R.string.unshare_text)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            close()
+                            viewModel.unshare(onUnshared)
+                        }
+                    ) {
+                        Text(
+                            stringResource(R.string.unshare),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = close) { Text(stringResource(R.string.cancel)) }
+                },
+            )
         Dialog.DELETE ->
             AlertDialog(
                 onDismissRequest = close,

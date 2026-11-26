@@ -17,6 +17,12 @@ SELECT entry
 FROM dismissal
 WHERE group_id = ? AND task = ?;
 
+copy:
+INSERT OR IGNORE INTO dismissal (group_id, entry, task)
+SELECT :to, entry, task
+FROM dismissal
+WHERE group_id = :from;
+
 forget:
 DELETE FROM dismissal
 WHERE group_id = ?;

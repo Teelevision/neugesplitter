@@ -637,6 +637,34 @@ class GroupRepositoryTest {
     }
 
     @Test
+    fun `a group that stops being shared is a new local one with all of its history (BE-17)`() {
+        appendedOneByOne(GROUP, household)
+        connected(GROUP)
+        groups.actAs(GROUP, ANNA)
+        groups.archive(GROUP, true)
+        groups.dismiss(GROUP, Proposal.INCOME, listOf(entryId(1)))
+        val copy = GroupId.parse("%032x".format(0xc0a5))
+        val source = groups.load(GROUP)!!
+        val texts = groups.texts(GROUP)
+
+        val unshared = groups.unshare(GROUP, copy, TODAY)
+
+        assertEquals(source.copy(id = copy), unshared)
+        assertEquals(texts.drop(1), groups.texts(copy).drop(1))
+        assertEquals(texts.size.toLong(), database.eventRowQueries.waiting(copy.hex).executeAsOne())
+        assertEquals(ANNA, groups.actingAs(copy))
+        assertNull(groups.backends.settings(copy))
+        assertTrue(groups.archived(copy))
+        assertEquals(
+            setOf(entryId(1)),
+            runBlocking { groups.dismissed(copy, Proposal.INCOME, Dispatchers.Unconfined).first() },
+        )
+        assertNull(groups.load(GROUP))
+        assertNull(groups.backends.settings(GROUP))
+        assertEquals(emptyList(), groups.backends.connected())
+    }
+
+    @Test
     fun `importing a group preserves global built in category assignments`() {
         groups.create(weekend, TODAY)
         val sourceCategory = defaultCategories().first()

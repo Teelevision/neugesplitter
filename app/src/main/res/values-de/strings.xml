@@ -371,6 +371,10 @@
     <string name="default_participants">Standard-Beteiligte</string>
     <string name="everyone">Alle</string>
     <string name="delete_group_device">Gruppe von diesem Gerät löschen</string>
+    <string name="unshare">Teilen beenden</string>
+    <string name="unshare_summary">Die Gruppe nur noch auf diesem Gerät behalten</string>
+    <string name="unshare_title">Teilen dieser Gruppe beenden?</string>
+    <string name="unshare_text">Dieses Gerät behält den ganzen Verlauf als eigene, neue Gruppe. Die anderen synchronisieren ohne dieses Gerät weiter.\n\nDiese Kopie lässt sich nicht wieder mit dem gemeinsamen Speicher verbinden. Um wieder mitzumachen, tritt der Gruppe neu bei; sie erscheint dann neben dieser Kopie.</string>
     <string name="storage_set_up">Gemeinsamen Speicher einrichten</string>
     <string name="storage_shared_summary">S3 · %1$s · %2$s</string>
     <string name="storage_read_only">Nur Lesezugriff: Deine Änderungen werden nicht hochgeladen.</string>

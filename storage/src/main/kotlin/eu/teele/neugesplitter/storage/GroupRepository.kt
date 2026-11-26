@@ -541,6 +541,21 @@ class GroupRepository(private val driver: SqlDriver) {
     fun actingAs(id: GroupId): MemberId? =
         database.actingAsQueries.member(id.hex).executeAsOneOrNull()?.let(MemberId::parse)
 
+    /**
+     * Turns group [id] into new group [copy], kept only on this installation with its whole
+     * history, as the same member, with what was declined tidying up and whether it is archived;
+     * then removes [id] as [delete] does (BE-17).
+     */
+    fun unshare(id: GroupId, copy: GroupId, today: EntryDate): Group =
+        database.transactionWithResult {
+            val me = requireNotNull(actingAs(id)) { "group $id is not claimed" }
+            val group = importGroup(copy, texts(id), me, emptyList(), today)
+            database.dismissalQueries.copy(to = copy.hex, from = id.hex)
+            if (archived(id)) archive(copy, true)
+            delete(id)
+            group
+        }
+
     /** Archives group [id] on this installation, or takes it out of the archive (GR-13). */
     fun archive(id: GroupId, archived: Boolean) {
         if (archived) database.archiveQueries.archive(id.hex)

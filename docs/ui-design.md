@@ -412,7 +412,8 @@ Plain list, grouped:
   the encryption state (PR-11). A local group shows one row saying that it is
   lost with the device, which starts backend setup.
 - **Export**: the group to a file (DA-3, section 3)
-- **Danger**: delete group from this device (GR-11, confirmation)
+- **Danger**: stop sharing, for a shared group (BE-17, confirmation), and delete
+  group from this device (GR-11, confirmation)
 
 The interval control states what it is: the shortest wait between polls, not a
 promise, and that polling costs requests the users pay for (SY-13, TR-10).
@@ -772,8 +773,8 @@ A pull's spinner stays for at least 1.5 seconds, so that a fast sync is still
 seen to happen.
 
 Destructive actions are either undoable by snackbar or confirmed by dialogue,
-never both and never neither. The three that confirm are: delete group (GR-11),
-delete all local data (PR-9) and remove member (GR-6).
+never both and never neither. The four that confirm are: delete group (GR-11),
+stop sharing (BE-17), delete all local data (PR-9) and remove member (GR-6).
 
 ## 8. Colour
 

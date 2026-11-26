@@ -457,8 +457,10 @@ are described in [sync-design.md](sync-design.md).
   keeping it would make joining it again from this device find a group it holds
   already, and sharing the copy elsewhere would put two diverging logs under one
   id. It becomes a new group the way an import does, every event waiting for
-  upload, and the backend's objects, settings and secrets go. Only pausing
-  (SY-16) keeps a group connected, with nothing removed.
+  upload, and the backend's objects, settings and secrets go. What this
+  installation alone keeps of it, the declined tidy-up proposals and whether it
+  is archived, moves to the copy. Only pausing (SY-16) keeps a group connected,
+  with nothing removed.
 - **How does a Splitwise export become a group?** (DA-5) Its CSV holds, per row,
   the date, description, category, cost, currency and each member's net — what
   they paid less what they owed — and a last row of totals with no cost. Headers

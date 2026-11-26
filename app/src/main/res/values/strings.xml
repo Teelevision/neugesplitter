@@ -373,6 +373,10 @@
     <string name="default_participants">Default participants</string>
     <string name="everyone">Everyone</string>
     <string name="delete_group_device">Delete group from this device</string>
+    <string name="unshare">Stop sharing</string>
+    <string name="unshare_summary">Keep the group on this device only</string>
+    <string name="unshare_title">Stop sharing this group?</string>
+    <string name="unshare_text">This device keeps the whole history as a new group of its own. The others keep syncing without it.\n\nThis copy cannot be connected to the shared storage again. To take part again, join the group anew; it then appears next to this copy.</string>
     <string name="storage_set_up">Set up shared storage</string>
     <string name="storage_shared_summary">S3 · %1$s · %2$s</string>
     <string name="storage_read_only">Read only: your changes are not uploaded.</string>

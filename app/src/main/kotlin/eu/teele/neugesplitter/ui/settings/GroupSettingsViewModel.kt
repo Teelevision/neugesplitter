@@ -231,6 +231,21 @@ class GroupSettingsViewModel(
         }
     }
 
+    /**
+     * Stops sharing the group: this device keeps it as a new local group, and nothing of its
+     * backend (BE-17). Runs [then] with the new group. The screen has asked first.
+     */
+    fun unshare(then: (GroupId) -> Unit) {
+        val copy = GroupId.parse(identifier())
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                forget(group)
+                repository.unshare(group, copy, today())
+            }
+            then(copy)
+        }
+    }
+
     private fun write(changes: GroupChanges) {
         viewModelScope.launch(Dispatchers.IO) {
             val by = repository.actingAs(group) ?: return@launch
