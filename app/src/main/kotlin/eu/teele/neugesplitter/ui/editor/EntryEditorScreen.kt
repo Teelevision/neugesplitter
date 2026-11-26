@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -211,6 +212,13 @@ fun EntryEditorScreen(viewModel: EntryEditorViewModel, onClose: () -> Unit) {
                                         state.earliest?.let {
                                             stringResource(
                                                 R.string.problem_date,
+                                                longDate(it, locale),
+                                            )
+                                        }
+                                    Problem.END ->
+                                        state.recurrence?.end?.let {
+                                            stringResource(
+                                                R.string.problem_end,
                                                 longDate(it, locale),
                                             )
                                         }
@@ -573,6 +581,18 @@ private fun Repeats(
                 ?.takeIf { !state.occurrence && !state.changing }
                 ?.let { offPatternText(state.date, it.interval, locale) }
                 ?.let { note(it) }
+            recurrence?.end?.let { end ->
+                val times = recurrence.interval.timesThrough(state.date, end)
+                note(
+                    listOfNotNull(
+                            stringResource(R.string.recurrence_until_date, longDate(end, locale)),
+                            pluralStringResource(R.plurals.recurrence_times, times, times).takeIf {
+                                times > 0
+                            },
+                        )
+                        .joinToString(" · ")
+                )
+            }
             if (recurrence != null && state.fixed) note(stringResource(R.string.series_fixed))
             if (state.amending) {
                 note(

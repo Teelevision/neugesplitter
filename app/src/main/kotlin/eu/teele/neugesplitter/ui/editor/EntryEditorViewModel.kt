@@ -58,6 +58,7 @@ enum class Problem {
     PAYER_SPLIT,
     BENEFICIARY_SPLIT,
     DATE,
+    END,
 }
 
 /** The two sides of an entry. */
@@ -133,6 +134,7 @@ data class EntryEditorState(
                 mismatch(Party.PAYERS) != null -> Problem.PAYER_SPLIT
                 mismatch(Party.BENEFICIARIES) != null -> Problem.BENEFICIARY_SPLIT
                 (amending || changing) && earliest != null && date < earliest -> Problem.DATE
+                recurrence?.end?.let { date > it } == true -> Problem.END
                 else -> null
             }
 
@@ -581,8 +583,8 @@ class EntryEditorViewModel(
     /**
      * A new series, whose first occurrence is [written]: confirmed right away if the series only
      * suggests, since it is being entered now, and amended onto its date if the pattern does not
-     * produce that date, which would otherwise leave nothing of it (format-spec 4.2). An entry
-     * [editing] makes way for it.
+     * produce that date, which would otherwise leave nothing of it (format-spec 4.2). An end stops
+     * it from the day after (RE-11). An entry [editing] makes way for it.
      */
     private fun started(
         written: Entry,
@@ -600,6 +602,7 @@ class EntryEditorViewModel(
         return listOfNotNull(
             if (editing) Event.EntryDeleted(event(), by, at, id) else null,
             Event.SeriesCreated(event(), by, at, series, start, segment),
+            recurrence.end?.let { Event.SeriesStopped(event(), by, at, series, it.plusDays(1)) },
             when {
                 !produced -> Event.OccurrenceAmended(first, by, at, series, start, start, template)
                 recurrence.mode == Mode.SUGGESTED ->

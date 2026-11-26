@@ -182,6 +182,7 @@
     <string name="problem_amount">Enter an amount</string>
     <string name="problem_side">Choose someone under “%1$s”</string>
     <string name="problem_date">Choose a date from %1$s on</string>
+    <string name="problem_end">Choose a date up to %1$s, when the repeats end</string>
     <string name="save_failed">The entry could not be saved.</string>
     <string name="created_by">Created by %1$s</string>
     <string name="repeats">Repeats</string>
@@ -219,6 +220,15 @@
     <string name="recurrence_more_days">More days</string>
     <string name="recurrence_fewer_months">Fewer months</string>
     <string name="recurrence_more_months">More months</string>
+    <string name="recurrence_ends">Ends</string>
+    <string name="recurrence_until">Until</string>
+    <plurals name="recurrence_times">
+        <item quantity="one">Once</item>
+        <item quantity="other">%d times</item>
+    </plurals>
+    <string name="recurrence_fewer_times">Fewer times</string>
+    <string name="recurrence_more_times">More times</string>
+    <string name="recurrence_until_date">Until %1$s</string>
     <string name="recurrence_month_end">In shorter months, on the last day.</string>
     <string name="recurrence_first">This entry is the first; the next is on %1$s.</string>
     <string name="mode_automatic">Automatic</string>

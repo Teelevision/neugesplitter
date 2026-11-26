@@ -20,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -35,6 +36,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import eu.teele.neugesplitter.R
 import eu.teele.neugesplitter.domain.recurrence.Interval
@@ -43,17 +46,37 @@ import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.ui.longDate
 import eu.teele.neugesplitter.ui.theme.largeText
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.format.TextStyle as DateStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
 
-/** How an entry repeats, as the recurrence sheet edits it (RE-2, RE-3). */
-data class Recurrence(val interval: Interval, val mode: Mode = Mode.AUTOMATIC) {
+/**
+ * How an entry repeats, as the recurrence sheet edits it (RE-2, RE-3): up to and including [end],
+ * or for good without one (RE-11).
+ */
+data class Recurrence(
+    val interval: Interval,
+    val mode: Mode = Mode.AUTOMATIC,
+    val end: EntryDate? = null,
+) {
     companion object {
         /** What the sheet offers first for an entry on [date]: every month on that day. */
         fun on(date: EntryDate) = Recurrence(Interval.MonthlyOn(setOf(date.value.dayOfMonth)))
     }
 }
+
+/** The dates a series from [start] is due on, the first being [start] itself (RE-1). */
+private fun Interval.due(start: EntryDate): Sequence<EntryDate> =
+    sequenceOf(start) + dates(start.value, LocalDate.MAX).map(EntryDate::of).filter { it > start }
+
+/** The date a series from [start] is due on for the [times]-th time (RE-11). */
+internal fun Interval.endAfter(start: EntryDate, times: Int): EntryDate =
+    due(start).elementAt(times - 1)
+
+/** How many times a series from [start] is due up to and including [end] (RE-11). */
+internal fun Interval.timesThrough(start: EntryDate, end: EntryDate): Int =
+    due(start).takeWhile { it <= end }.count()
 
 private enum class Pattern(val label: Int) {
     DAYS(R.string.pattern_days),
@@ -112,7 +135,9 @@ fun offDueText(date: EntryDate, due: EntryDate, scheduled: Boolean, locale: Loca
 
 /**
  * Edits [initial] and hands the result to [onDone]; leaving any other way drops it. With
- * [choosesStart], the first row picks the start date, which is the entry's own [date] (RE-2, RE-3).
+ * [choosesStart], the first row picks the start date, which is the entry's own [date] (RE-2, RE-3),
+ * and the last how it ends: on a date or after a number of times, of which the one changed last
+ * stays as the pattern changes. Either way it ends on a date (RE-11).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -145,6 +170,11 @@ fun RecurrenceSheet(
     var months by remember { mutableIntStateOf((given as? Interval.MonthlyOn)?.months ?: 1) }
     var mode by remember { mutableStateOf(initial.mode) }
     var picking by remember { mutableStateOf(false) }
+    var ending by remember { mutableStateOf(initial.end != null) }
+    var end by remember { mutableStateOf(initial.end ?: date) }
+    var times by remember { mutableIntStateOf(TIMES) }
+    var byTimes by remember { mutableStateOf(initial.end == null) }
+    var pickingEnd by remember { mutableStateOf(false) }
     val interval =
         when (pattern) {
             Pattern.DAYS -> Interval.EveryDays(every)
@@ -152,6 +182,8 @@ fun RecurrenceSheet(
             Pattern.MONTHLY ->
                 monthDays.takeIf { it.isNotEmpty() }?.let { Interval.MonthlyOn(it, months) }
         }
+    val last = if (byTimes) interval?.endAfter(date, times) ?: end else end
+    val count = if (byTimes) times else interval?.timesThrough(date, end) ?: times
     val padded = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
 
     ModalBottomSheet(
@@ -168,30 +200,8 @@ fun RecurrenceSheet(
                 modifier = padded,
             )
             if (choosesStart) {
-                val label =
-                    @Composable { modifier: Modifier ->
-                        Text(
-                            stringResource(R.string.recurrence_start),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = modifier,
-                        )
-                    }
-                val start =
-                    @Composable {
-                        OutlinedButton(onClick = { picking = true }) {
-                            Text(longDate(date, locale))
-                        }
-                    }
-                if (largeText()) {
-                    Column(padded) {
-                        label(Modifier)
-                        start()
-                    }
-                } else {
-                    Row(padded, verticalAlignment = Alignment.CenterVertically) {
-                        label(Modifier.weight(1f))
-                        start()
-                    }
+                Dated(stringResource(R.string.recurrence_start), date, locale, padded) {
+                    picking = true
                 }
             }
             Column(padded, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -244,6 +254,42 @@ fun RecurrenceSheet(
                     }
                 }
             }
+            if (choosesStart) {
+                val ends = stringResource(R.string.recurrence_ends)
+                Column(padded, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            ends,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = ending,
+                            onCheckedChange = { ending = it },
+                            modifier = Modifier.semantics { contentDescription = ends },
+                        )
+                    }
+                    if (ending) {
+                        Dated(
+                            stringResource(R.string.recurrence_until),
+                            last,
+                            locale,
+                            Modifier.fillMaxWidth(),
+                        ) {
+                            pickingEnd = true
+                        }
+                        Stepper(
+                            pluralStringResource(R.plurals.recurrence_times, count, count),
+                            stringResource(R.string.recurrence_fewer_times),
+                            stringResource(R.string.recurrence_more_times),
+                            count,
+                        ) {
+                            times = it
+                            byTimes = true
+                        }
+                    }
+                }
+            }
             Column(padded, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Segments(Mode.entries, mode, ::modeLabel, { mode = it })
                 Text(
@@ -276,8 +322,10 @@ fun RecurrenceSheet(
                         }
                 }
                 TextButton(
-                    onClick = { interval?.let { onDone(Recurrence(it, mode)) } },
-                    enabled = interval != null,
+                    onClick = {
+                        interval?.let { onDone(Recurrence(it, mode, last.takeIf { ending })) }
+                    },
+                    enabled = interval != null && (!ending || count > 0),
                 ) {
                     Text(stringResource(R.string.ok))
                 }
@@ -293,6 +341,48 @@ fun RecurrenceSheet(
             },
             onDismiss = { picking = false },
         )
+    }
+    if (pickingEnd) {
+        DatePick(
+            date = last,
+            onPicked = {
+                end = it
+                byTimes = false
+                pickingEnd = false
+            },
+            onDismiss = { pickingEnd = false },
+            selectable = { it >= date },
+        )
+    }
+}
+
+/** How many times a series ends after once its end is switched on, until changed (RE-11). */
+private const val TIMES = 12
+
+/** [label] beside a button showing [date], which [onClick] picks anew. */
+@Composable
+private fun Dated(
+    label: String,
+    date: EntryDate,
+    locale: Locale,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val text =
+        @Composable { textModifier: Modifier ->
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = textModifier)
+        }
+    val button = @Composable { OutlinedButton(onClick = onClick) { Text(longDate(date, locale)) } }
+    if (largeText()) {
+        Column(modifier) {
+            text(Modifier)
+            button()
+        }
+    } else {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            text(Modifier.weight(1f))
+            button()
+        }
     }
 }
 

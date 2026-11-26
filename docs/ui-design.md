@@ -580,6 +580,15 @@ says that this entry is the first and when the next one is. Days after the 28th
 note that shorter months use their last day. Times of day appear nowhere
 (RE-14).
 
+A new series can also end (RE-11): a switch **Ends** shows a date it repeats
+until and how many times that is, counting this entry. Either can be changed;
+whichever was changed last stays as the pattern or the start changes, and the
+other follows — three times weekly made monthly is three times monthly, until 31
+December stays until 31 December. Either way it is saved as a date, a stop from
+the day after, and the Repeats switch shows it with the count. An entry then
+moved past that date cannot be saved. An existing series ends through **Stop**
+on its own screen (RE-7).
+
 ### Entry detail
 
 What the entry is, who paid, who benefited, and the per-member amounts as

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -37,6 +38,7 @@ import eu.teele.neugesplitter.domain.group.Member
 import eu.teele.neugesplitter.domain.recurrence.Interval
 import eu.teele.neugesplitter.domain.recurrence.Mode
 import eu.teele.neugesplitter.domain.recurrence.Segment
+import eu.teele.neugesplitter.domain.recurrence.Stop
 import eu.teele.neugesplitter.domain.recurrence.Template
 import eu.teele.neugesplitter.domain.value.Amount
 import eu.teele.neugesplitter.domain.value.EntryDate
@@ -251,7 +253,7 @@ class EntryEditorScreenTest {
     }
 
     private fun confirmRecurrence() {
-        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText("OK").performScrollTo().performClick()
         compose.waitUntil(5_000) {
             shadowOf(Looper.getMainLooper()).idle()
             compose.onAllNodesWithText("Monthly").fetchSemanticsNodes().isEmpty()
@@ -279,7 +281,8 @@ class EntryEditorScreenTest {
                 hasText(date, substring = true) and hasClickAction() and hasAnyAncestor(isDialog())
             )
             .performClick()
-        compose.onNode(hasText("OK") and hasAnyAncestor(isDialog())).performClick()
+        // Over an open sheet, the picker's is the last.
+        compose.onAllNodes(hasText("OK") and hasAnyAncestor(isDialog())).onLast().performClick()
     }
 
     private fun count(matcher: SemanticsMatcher) =
@@ -675,6 +678,75 @@ class EntryEditorScreenTest {
         val first = group.occurrences(today).single()
         assertEquals(yesterday, first.due)
         assertEquals("Dinner", first.entry.description)
+    }
+
+    /** Switches on the end of the recurrence in the open sheet. */
+    private fun ends() {
+        compose.onNodeWithContentDescription("Ends").performScrollTo().performClick()
+        compose.onNodeWithText("12 times").assertExists()
+    }
+
+    private fun stops() = groups.load(trip)!!.series.values.single().stops
+
+    private fun duesThrough(date: String) =
+        groups.load(trip)!!.occurrences(EntryDate.parse(date)).map { it.due.toString() }
+
+    @Test
+    fun `a recurrence ending after a number of times keeps the number as the pattern changes (RE-11)`() {
+        show()
+        enterAmount("20")
+        compose.onNodeWithText("Description").performTextInput("Course")
+        repeat()
+        compose.onNodeWithText("Weekly").performClick()
+        ends()
+        for (i in 1..9) compose.onNodeWithContentDescription("Fewer times").performClick()
+        compose.onNodeWithText("3 times").assertExists()
+        compose.onNodeWithText("Wednesday, October 21, 2026").assertExists()
+        compose.onNodeWithText("Monthly").performScrollTo().performClick()
+        compose.onNodeWithText("3 times").assertExists()
+        compose.onNodeWithText("Monday, December 7, 2026").assertExists()
+        confirmRecurrence()
+        compose.onNodeWithText("Until Monday, December 7, 2026 · 3 times").assertExists()
+        save()
+        assertEquals(listOf(Stop(EntryDate.parse("2026-12-08"))), stops())
+        assertEquals(listOf("2026-10-07", "2026-11-07", "2026-12-07"), duesThrough("2027-06-01"))
+    }
+
+    @Test
+    fun `a recurrence ending on a date keeps the date as the pattern changes (RE-11)`() {
+        show()
+        enterAmount("20")
+        compose.onNodeWithText("Description").performTextInput("Course")
+        repeat()
+        compose.onNodeWithText("Weekly").performClick()
+        ends()
+        pick("Wednesday, December 23, 2026", "December 31, 2026")
+        compose.onNodeWithText("13 times").assertExists()
+        compose.onNodeWithText("Monthly").performScrollTo().performClick()
+        compose.onNodeWithText("Thursday, December 31, 2026").assertExists()
+        compose.onNodeWithText("3 times").assertExists()
+        confirmRecurrence()
+        save()
+        assertEquals(listOf(Stop(EntryDate.parse("2027-01-01"))), stops())
+        assertEquals(listOf("2026-10-07", "2026-11-07", "2026-12-07"), duesThrough("2027-06-01"))
+    }
+
+    @Test
+    fun `an entry moved past the end of its recurrence cannot be saved (RE-11)`() {
+        show()
+        enterAmount("20")
+        compose.onNodeWithText("Description").performTextInput("Course")
+        repeat()
+        ends()
+        for (i in 1..11) compose.onNodeWithContentDescription("Fewer times").performClick()
+        compose.onNodeWithText("Once").assertExists()
+        confirmRecurrence()
+        compose.onNodeWithText("Until Wednesday, October 7, 2026 · Once").assertExists()
+        pick("Wednesday, October 7, 2026", "October 8, 2026")
+        compose
+            .onNodeWithText("Choose a date up to Wednesday, October 7, 2026, when the repeats end")
+            .assertExists()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
     }
 
     @Test
