@@ -114,8 +114,6 @@ where the implementation genuinely has a choice.
   roles or permissions.
 - **GR-11** (Core): A user MUST be able to delete a group from their own device,
   with an explicit confirmation.
-- **GR-12** (Later): A user MUST be able to leave a group, and MUST be warned if
-  their balance is not settled.
 - **GR-13** (Later): A user MUST be able to archive a group so it is hidden from
   the main list without being deleted.
 

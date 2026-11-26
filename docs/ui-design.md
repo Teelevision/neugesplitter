@@ -406,8 +406,7 @@ Plain list, grouped:
   the encryption state (PR-11). A local group shows one row saying that it is
   lost with the device, which starts backend setup.
 - **Export**: the group to a file (DA-3, section 3)
-- **Danger**: leave group (GR-12, later, warning when unsettled), delete group
-  from this device (GR-11, confirmation)
+- **Danger**: delete group from this device (GR-11, confirmation)
 
 The interval control states what it is: the shortest wait between polls, not a
 promise, and that polling costs requests the users pay for (SY-13, TR-10).
