@@ -450,6 +450,7 @@
     <string name="setup_empty_read_only">Mit nur Lesezugriff kann die Gruppe hier nicht angelegt werden.</string>
     <string name="setup_empty_connected">Diese Gruppe wird schon an einem anderen Ort geteilt. Umziehen geht noch nicht.</string>
     <string name="setup_empty_unshared">Diese Gruppe wurde schon geteilt. Sie lässt sich nur dort wieder teilen, wo sie liegt.</string>
+    <string name="setup_unlock_text">Diese Gruppe ist verschlüsselt. Gib ihre Passphrase ein, um sie wieder zu teilen.</string>
     <string name="setup_same">Diese Gruppe</string>
     <string name="setup_same_text">Der Speicher enthält diese Gruppe, genau wie dieses Gerät.</string>
     <string name="setup_other_state">Anderer Stand dieser Gruppe</string>

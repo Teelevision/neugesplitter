@@ -145,7 +145,8 @@ class Syncing(
 
     /**
      * Shares group [id] through the backend at [settings] and syncs it at once. An encrypted group
-     * publishes its [newKey]'s root object first, and its log follows it.
+     * publishes its [newKey]'s root object first, and its log follows it. One that stopped being
+     * shared keeps [passphrase], which [unlockKept] took (BE-17); it stays the caller's.
      *
      * @return false, keeping nothing, if the location already holds another root object (BE-9).
      * @throws StoreException if the backend could not be asked; nothing is kept then either.
@@ -155,6 +156,7 @@ class Syncing(
         settings: BackendSettings,
         secretKey: String,
         newKey: NewKey? = null,
+        passphrase: CharArray? = null,
     ): Boolean =
         withContext(context) {
             running.remove(id)?.scope?.cancel()
@@ -167,6 +169,10 @@ class Syncing(
                 secrets.keepPassphrase(id, newKey.passphrase)
                 secrets.keepGroupKey(id, newKey.key.encoded())
                 keyring.hold(id, newKey.key)
+            }
+            if (passphrase != null) {
+                secrets.keepPassphrase(id, passphrase)
+                keyring[id]?.let { secrets.keepGroupKey(id, it.encoded()) }
             }
             secrets.keepSecretKey(id, secretKey)
             groups.backends.connect(id, settings)
@@ -213,6 +219,19 @@ class Syncing(
                 }
             locked(store, root, Sealing.Encrypted(codec, key))?.also { keyring.hold(it, key) }
         }
+
+    /**
+     * Unlocks the root object encrypted group [id] kept when it stopped being shared, holding its
+     * key for [connect] (BE-17). [passphrase] stays the caller's.
+     *
+     * @throws WrongPassphrase if [passphrase] does not open it.
+     * @throws TooLittleMemory if scrypt does not fit.
+     */
+    suspend fun unlockKept(id: GroupId, passphrase: CharArray) {
+        val root = withContext(context) { checkNotNull(groups.backends.root(id)) }
+        val key = withContext(Dispatchers.Default) { codec.unlock(root, passphrase) }
+        keyring.hold(id, key)
+    }
 
     /**
      * Fetches group [id]'s history from [store] for a join, before anybody is chosen to act as in
@@ -287,13 +306,14 @@ class Syncing(
     }
 
     /**
-     * Stops sharing group [id] and forgets where and how to reach its backend. Its history and an
-     * encrypted group's key stay, so that it can be connected again where it is kept (BE-17).
+     * Stops sharing group [id] and forgets where its backend is and every secret of it. Its history
+     * stays, so that it can be connected again where it is kept (BE-17).
      */
     fun unshare(id: GroupId) {
         running.remove(id)?.scope?.cancel()
         polls.cancel(id)
-        secrets.forgetAccess(id)
+        secrets.forget(id)
+        keyring.forget(id)
         groups.backends.disconnect(id)
     }
 

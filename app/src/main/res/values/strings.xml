@@ -452,6 +452,7 @@
     <string name="setup_empty_read_only">With read access only, the group cannot be created here.</string>
     <string name="setup_empty_connected">This group is already shared elsewhere. Moving it to another location is not possible yet.</string>
     <string name="setup_empty_unshared">This group was shared before. It can only be shared again where it is kept.</string>
+    <string name="setup_unlock_text">This group is encrypted. Enter its passphrase to share it again.</string>
     <string name="setup_same">This group</string>
     <string name="setup_same_text">The storage holds this group, just as this device does.</string>
     <string name="setup_other_state">Another state of this group</string>

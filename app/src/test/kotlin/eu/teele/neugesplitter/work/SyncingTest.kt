@@ -461,7 +461,7 @@ class SyncingTest {
     }
 
     @Test
-    fun `an encrypted group that stops being shared keeps its history and key, and syncs again where it is kept (BE-17)`() {
+    fun `an encrypted group that stops being shared keeps its history, forgets its key, and syncs again where it is kept with its passphrase (BE-17)`() {
         created()
         val syncing = syncing()
         val newKey = runBlocking { syncing.newKey(passphrase.toCharArray()) }
@@ -475,15 +475,25 @@ class SyncingTest {
         assertNull(groups.backends.settings(trip))
         assertNull(secrets.secretKey(trip))
         assertNull(secrets.passphrase(trip))
-        assertNotNull(secrets.groupKey(trip))
+        assertNull(secrets.groupKey(trip))
         assertNull(polls.scheduled[trip])
         Thread.sleep(200)
         assertNull(bucket.at(2))
 
         restart()
-        assertTrue(runBlocking { syncing(Keyring(codec)).connect(trip, settings, "secret") })
+        val again = syncing(Keyring(codec))
+        assertFailsWith<WrongPassphrase> {
+            runBlocking { again.unlockKept(trip, "wrong".toCharArray()) }
+        }
+        runBlocking { again.unlockKept(trip, passphrase.toCharArray()) }
+        assertTrue(
+            runBlocking {
+                again.connect(trip, settings, "secret", passphrase = passphrase.toCharArray())
+            }
+        )
         settled { it.waiting == 0L }
-        assertEquals(0, codec.unlocks)
+        assertContentEquals(passphrase.toCharArray(), secrets.passphrase(trip))
+        assertNotNull(secrets.groupKey(trip))
         assertNotNull(bucket.at(2))
         assertNull(bucket.at(3))
     }

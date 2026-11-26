@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import eu.teele.neugesplitter.domain.group.Group
 import eu.teele.neugesplitter.domain.group.Member
@@ -20,6 +21,7 @@ import eu.teele.neugesplitter.domain.value.EventId
 import eu.teele.neugesplitter.domain.value.GroupId
 import eu.teele.neugesplitter.domain.value.MemberId
 import eu.teele.neugesplitter.format.crypto.KageCodec
+import eu.teele.neugesplitter.format.crypto.WrongPassphrase
 import eu.teele.neugesplitter.storage.Database
 import eu.teele.neugesplitter.storage.GroupRepository
 import eu.teele.neugesplitter.storage.settings.BackendSettings
@@ -59,7 +61,12 @@ class BackendSetupScreenTest {
     private val context = RuntimeEnvironment.getApplication()
     private val groups = GroupRepository(AndroidSqliteDriver(Database.Schema, context, null))
 
-    private class Connected(val settings: BackendSettings, val secretKey: String, val key: NewKey?)
+    private class Connected(
+        val settings: BackendSettings,
+        val secretKey: String,
+        val key: NewKey?,
+        val passphrase: String?,
+    )
 
     private var bucket = BucketStore()
     private var keys = 0
@@ -93,9 +100,12 @@ class BackendSetupScreenTest {
                     keys++
                     NewKey(KageCodec().generate(), byteArrayOf(1), it)
                 },
-                { _, settings, secretKey, key ->
-                    connected += Connected(settings, secretKey, key)
+                { _, settings, secretKey, key, passphrase ->
+                    connected += Connected(settings, secretKey, key, passphrase?.concatToString())
                     !refuse
+                },
+                { _, passphrase ->
+                    if (passphrase.concatToString() != "right") throw WrongPassphrase()
                 },
             )
         compose.setContent {
@@ -363,5 +373,42 @@ class BackendSetupScreenTest {
         click("Understood, set up")
         await { done }
         assertNull(connected.single().key)
+    }
+
+    @Test
+    fun `an encrypted group that stopped being shared asks for its passphrase again (BE-17)`() {
+        show {
+            val key = KageCodec().generate()
+            val sync =
+                GroupSync(
+                    bucket,
+                    groups.local(trip, { today }),
+                    Sealing.Encrypted(KageCodec(), key),
+                )
+            runBlocking {
+                sync.publish(byteArrayOf(1))
+                sync.pass()
+            }
+        }
+        fill()
+        tested()
+        click("Next")
+        compose.onNodeWithText("This group").assertExists()
+        click("Next")
+        compose
+            .onNodeWithText("This group is encrypted. Enter its passphrase to share it again.")
+            .assertExists()
+        compose.onNodeWithText("Next").assertIsNotEnabled()
+
+        type("Passphrase", "wrong")
+        click("Next")
+        awaitText("This passphrase does not open the group.")
+        compose.onAllNodesWithText("Passphrase")[0].performTextReplacement("right")
+        click("Next")
+        awaitText("Understood, set up")
+        click("Understood, set up")
+        await { done }
+        assertNull(connected.single().key)
+        assertEquals("right", connected.single().passphrase)
     }
 }

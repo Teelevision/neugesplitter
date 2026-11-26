@@ -167,6 +167,7 @@ fun BackendSetupScreen(viewModel: BackendSetupViewModel, onClose: () -> Unit, on
                 SetupStep.CONTENTS -> WhatIsThere(state)
                 SetupStep.ENCRYPTION -> Encryption(state, viewModel)
                 SetupStep.PASSPHRASE -> Passphrase(state, viewModel)
+                SetupStep.UNLOCK -> Unlock(state, viewModel)
                 SetupStep.CONFIRM -> Confirm(state)
             }
         }
@@ -741,6 +742,30 @@ internal fun OwnPassphrase(passphrase: String, onPassphrase: (String) -> Unit, s
                 )
             }
         }
+    }
+}
+
+/** The passphrase of an encrypted group that stopped being shared, asked again (BE-17). */
+@Composable
+private fun ColumnScope.Unlock(state: BackendSetupState, viewModel: BackendSetupViewModel) {
+    var shown by rememberSaveable { mutableStateOf(false) }
+    Text(stringResource(R.string.setup_unlock_text))
+    Secret(state.passphrase, viewModel::passphrase, R.string.passphrase, shown, { shown = it })
+    if (state.busy) {
+        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+    }
+    val problem =
+        when {
+            state.wrong -> R.string.join_wrong_passphrase
+            state.memory -> R.string.passphrase_too_little_memory
+            else -> null
+        }
+    if (problem != null) {
+        Text(
+            stringResource(problem),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

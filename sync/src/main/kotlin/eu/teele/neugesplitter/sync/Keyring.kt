@@ -40,6 +40,10 @@ class Keyring(
         keys[group] = key
     }
 
+    fun forget(group: GroupId) {
+        keys.remove(group)
+    }
+
     /**
      * [group]'s key from its [root] object, unlocking only if it is not held yet. [passphrase] is
      * wiped either way (TR-25).

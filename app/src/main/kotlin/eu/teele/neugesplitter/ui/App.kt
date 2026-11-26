@@ -466,6 +466,7 @@ fun App(graph: AppGraph, notified: String? = null, onNotifiedTaken: () -> Unit =
                                 graph.stores,
                                 graph.syncing::newKey,
                                 graph.syncing::connect,
+                                graph.syncing::unlockKept,
                                 prefilled = handover.location.also { handover.location = null },
                             )
                         },

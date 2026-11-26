@@ -458,13 +458,13 @@ are described in [sync-design.md](sync-design.md).
   this installation holds, and connects it again as the member it acts as
   instead of opening it; setting up that location again finds this group there.
   Either way normal sync brings in what the others wrote and sends what was
-  changed here meanwhile. The location, its settings, the secret key and the
-  passphrase go; an encrypted group's unlocked key stays, since it reaches
-  nothing without them and this device holds the history in the clear anyway,
-  and setting up the location again then needs no passphrase. Sharing it through
-  an empty location is refused: the objects the old location holds would not go
-  up, and the same id would carry two diverging logs. Only pausing (SY-16) keeps
-  a group connected, with nothing removed.
+  changed here meanwhile. The location, its settings and every secret go,
+  including an encrypted group's unlocked key, so nothing on the device reaches
+  the shared data any more; taking part again asks for the passphrase, which
+  joining does anyway and setting up the location again does in a step of its
+  own. Sharing it through an empty location is refused: the objects the old
+  location holds would not go up, and the same id would carry two diverging
+  logs. Only pausing (SY-16) keeps a group connected, with nothing removed.
 - **How does a Splitwise export become a group?** (DA-5) Its CSV holds, per row,
   the date, description, category, cost, currency and each member's net — what
   they paid less what they owed — and a last row of totals with no cost. Headers

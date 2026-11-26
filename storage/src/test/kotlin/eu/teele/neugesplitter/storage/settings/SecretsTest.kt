@@ -75,19 +75,4 @@ class SecretsTest {
         secrets.forgetAll()
         assertNull(secrets.secretKey(other))
     }
-
-    @Test
-    fun `a group that stops being shared forgets its access but keeps its key (BE-17)`() {
-        secrets.keepSecretKey(GROUP, secretKey)
-        secrets.keepPassphrase(GROUP, passphrase.toCharArray())
-        secrets.keepGroupKey(GROUP, groupKey)
-        secrets.keepSecretKey(other, "another")
-
-        secrets.forgetAccess(GROUP)
-
-        assertNull(secrets.secretKey(GROUP))
-        assertNull(secrets.passphrase(GROUP))
-        assertEquals(groupKey, secrets.groupKey(GROUP))
-        assertEquals("another", secrets.secretKey(other))
-    }
 }

@@ -42,15 +42,6 @@ class Secrets(driver: SqlDriver, private val vault: Vault) {
         queries.forget(id.hex)
     }
 
-    /**
-     * Forgets group [id]'s secret key and passphrase, keeping its unlocked key, which reaches
-     * nothing without them (BE-17).
-     */
-    fun forgetAccess(id: GroupId) {
-        queries.forgetKind(id.hex, Kind.SECRET_KEY.name)
-        queries.forgetKind(id.hex, Kind.PASSPHRASE.name)
-    }
-
     fun forgetAll() {
         queries.forgetAll()
     }

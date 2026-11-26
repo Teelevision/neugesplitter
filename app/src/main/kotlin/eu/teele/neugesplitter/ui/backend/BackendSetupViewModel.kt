@@ -6,6 +6,7 @@ import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.domain.value.GroupId
 import eu.teele.neugesplitter.format.crypto.Passphrases
 import eu.teele.neugesplitter.format.crypto.TooLittleMemory
+import eu.teele.neugesplitter.format.crypto.WrongPassphrase
 import eu.teele.neugesplitter.storage.GroupRepository
 import eu.teele.neugesplitter.storage.settings.BackendSettings
 import eu.teele.neugesplitter.sync.LogStore
@@ -31,6 +32,7 @@ enum class SetupStep {
     CONTENTS,
     ENCRYPTION,
     PASSPHRASE,
+    UNLOCK,
     CONFIRM,
 }
 
@@ -90,6 +92,8 @@ data class Location(
  *   secret, not a move (BE-15 is later).
  * @property unshared the group stopped being shared, so only a location holding it is accepted
  *   (BE-17).
+ * @property locked the group stopped being shared encrypted, so its passphrase is asked again.
+ * @property wrong the passphrase typed does not open the group.
  * @property invalid the endpoint is no address.
  * @property contents what the location holds; null until the test has read it.
  * @property words the generated passphrase, word by word (PR-12a).
@@ -102,6 +106,8 @@ data class BackendSetupState(
     val step: SetupStep = SetupStep.LOCATION,
     val connected: Boolean = false,
     val unshared: Boolean = false,
+    val locked: Boolean = false,
+    val wrong: Boolean = false,
     val location: Location = Location(),
     val invalid: Boolean = false,
     val busy: Boolean = false,
@@ -138,6 +144,7 @@ data class BackendSetupState(
                         same || (contents == Contents.EMPTY && !readOnly && !connected && !unshared)
                     SetupStep.ENCRYPTION -> encrypted != null
                     SetupStep.PASSPHRASE -> if (custom) passphrase.isNotEmpty() else saved
+                    SetupStep.UNLOCK -> passphrase.isNotEmpty()
                     SetupStep.CONFIRM -> true
                 }
 
@@ -156,7 +163,9 @@ class BackendSetupViewModel(
     /** The backend at a location, given its secret key; throws for an unusable address. */
     private val stores: (BackendSettings, String) -> LogStore,
     private val newKey: suspend (CharArray) -> NewKey,
-    private val connect: suspend (GroupId, BackendSettings, String, NewKey?) -> Boolean,
+    private val connect: suspend (GroupId, BackendSettings, String, NewKey?, CharArray?) -> Boolean,
+    /** Unlocks the root object a group kept when it stopped being shared (BE-17). */
+    private val unlock: suspend (GroupId, CharArray) -> Unit = { _, _ -> },
     /** A location typed in already, as when joining found it empty. */
     prefilled: Location? = null,
 ) : ViewModel() {
@@ -182,8 +191,11 @@ class BackendSetupViewModel(
                         groups.backends.first(group),
                     )
                 }
+            val locked = withContext(Dispatchers.IO) { groups.backends.root(group) != null }
             context = name?.lowercase()?.split(' ')?.filter { it.isNotBlank() }.orEmpty()
-            if (settings == null && first != null) mutable.update { it.copy(unshared = true) }
+            if (settings == null && first != null) {
+                mutable.update { it.copy(unshared = true, locked = locked) }
+            }
             if (settings != null) {
                 mutable.update {
                     it.copy(
@@ -222,7 +234,8 @@ class BackendSetupViewModel(
     fun custom(custom: Boolean) = mutable.update { it.copy(custom = custom) }
 
     fun passphrase(text: String) {
-        mutable.update { it.copy(passphrase = text) }
+        mutable.update { it.copy(passphrase = text, wrong = false, memory = false) }
+        if (mutable.value.locked) return
         measuring?.cancel()
         measuring =
             viewModelScope.launch {
@@ -251,7 +264,12 @@ class BackendSetupViewModel(
             SetupStep.CONTENTS ->
                 mutable.update {
                     it.copy(
-                        step = if (state.same) SetupStep.CONFIRM else SetupStep.ENCRYPTION,
+                        step =
+                            when {
+                                state.same && state.locked -> SetupStep.UNLOCK
+                                state.same -> SetupStep.CONFIRM
+                                else -> SetupStep.ENCRYPTION
+                            },
                         encrypted = if (state.same) null else it.encrypted,
                     )
                 }
@@ -259,6 +277,7 @@ class BackendSetupViewModel(
                 if (state.encrypted == true) toPassphrase()
                 else mutable.update { it.copy(step = SetupStep.CONFIRM) }
             SetupStep.PASSPHRASE -> lock(state)
+            SetupStep.UNLOCK -> unlock(state.passphrase)
             SetupStep.CONFIRM -> finish(state)
         }
     }
@@ -273,8 +292,10 @@ class BackendSetupViewModel(
                 SetupStep.CONTENTS -> SetupStep.TEST
                 SetupStep.ENCRYPTION -> SetupStep.CONTENTS
                 SetupStep.PASSPHRASE -> SetupStep.ENCRYPTION
+                SetupStep.UNLOCK -> SetupStep.CONTENTS
                 SetupStep.CONFIRM ->
                     when {
+                        state.same && state.locked -> SetupStep.UNLOCK
                         state.same -> SetupStep.CONTENTS
                         state.encrypted == true -> SetupStep.PASSPHRASE
                         else -> SetupStep.ENCRYPTION
@@ -365,9 +386,27 @@ class BackendSetupViewModel(
         }
     }
 
+    private fun unlock(passphrase: String) {
+        mutable.update { it.copy(busy = true, wrong = false, memory = false) }
+        viewModelScope.launch {
+            val chars = passphrase.toCharArray()
+            try {
+                unlock(group, chars)
+                mutable.update { it.copy(busy = false, step = SetupStep.CONFIRM) }
+            } catch (_: WrongPassphrase) {
+                mutable.update { it.copy(busy = false, wrong = true) }
+            } catch (_: TooLittleMemory) {
+                mutable.update { it.copy(busy = false, memory = true) }
+            } finally {
+                chars.fill('\u0000')
+            }
+        }
+    }
+
     private fun finish(state: BackendSetupState) {
         mutable.update { it.copy(busy = true, failure = null, refused = false) }
         val withKey = if (state.encrypted == true && !state.same) key else null
+        val passphrase = if (state.locked) state.passphrase.toCharArray() else null
         viewModelScope.launch {
             try {
                 val connected =
@@ -376,6 +415,7 @@ class BackendSetupViewModel(
                         state.location.settings,
                         state.location.secretKey.trim(),
                         withKey,
+                        passphrase,
                     )
                 if (connected) {
                     mutable.update { it.copy(busy = false, done = true) }
@@ -391,6 +431,8 @@ class BackendSetupViewModel(
                 }
             } catch (e: StoreException) {
                 mutable.update { it.copy(busy = false, failure = e) }
+            } finally {
+                passphrase?.fill('\u0000')
             }
         }
     }

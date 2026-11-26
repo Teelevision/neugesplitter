@@ -702,7 +702,9 @@ a backend later (BE-2, BE-15).
    location that turns out foreign only when connecting lands back on this step.
 4. **Encryption**: off, or a passphrase (PR-11). Choosing it opens passphrase
    setup. A location that holds this group skips the step, since the group's
-   encryption was decided where it was first shared.
+   encryption was decided where it was first shared. An encrypted group that
+   stopped being shared asks for its passphrase here instead, and says so when
+   it does not open the group (BE-17).
 5. **Acknowledgement**: one screen, not a checkbox buried in settings, saying
    that everyone who can reach this location can read and change the group, and
    that securing and backing it up is the users' job (BE-12, PR-4). Plain HTTP
