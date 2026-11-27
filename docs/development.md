@@ -117,6 +117,12 @@ apk leaves out the dependency block only Google can read, which F-Droid refuses
 (TR-52). The comparison is of the unsigned apk; a signature is added after it
 and is not part of what has to match.
 
+`check` runs with parallel tasks, the build cache and the configuration cache,
+and two Robolectric forks, which measured fastest; more forks only fight lint
+and each other for the cores. Lint leaves out `BlockingMethod` and
+`ThreadConstraint`, a whole-program thread inference that took 40% of its time
+and has no annotations here to work from.
+
 ### Testing
 
 | Level               | Where                   | Covers                                                                                                      |

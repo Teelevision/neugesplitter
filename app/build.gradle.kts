@@ -15,6 +15,9 @@ kotlin { jvmToolchain(17) }
 tasks.withType<Test>().configureEach {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
     jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
+    maxHeapSize = "2g"
+    // Measured fastest: each Robolectric JVM keeps several cores busy, so more forks only contend.
+    maxParallelForks = 2
     // `make screenshots` records the screenshot tour; every other run skips it.
     if (providers.gradleProperty("screenshots").isPresent) {
         systemProperty("roborazzi.test.record", "true")
@@ -64,6 +67,9 @@ android {
         includeInBundle = false
     }
     testOptions { unitTests { isIncludeAndroidResources = true } }
+
+    // Whole-program thread inference took 40% of lint, and nothing here is annotated for it.
+    lint { disable += setOf("BlockingMethod", "ThreadConstraint") }
 }
 
 dependencies {

@@ -19,20 +19,32 @@ val npmLocation =
         ?.map { File(it, "npm") }
         ?.firstOrNull { it.canExecute() }
 
+// Not walking outputs keeps spotless fast and clear of tasks writing them in parallel.
+fun sources(pattern: String) =
+    fileTree(rootDir) {
+        include(pattern)
+        exclude(
+            "**/build/**",
+            ".git/**",
+            ".gradle/**",
+            ".kotlin/**",
+            ".idea/**",
+            ".vscode/**",
+            ".artifacts/**",
+        )
+    }
+
 spotless {
     kotlin {
-        target("**/*.kt")
-        targetExclude("**/build/**")
+        target(sources("**/*.kt"))
         ktfmt("0.58").kotlinlangStyle()
     }
     kotlinGradle {
-        target("**/*.gradle.kts")
-        targetExclude("**/build/**")
+        target(sources("**/*.gradle.kts"))
         ktfmt("0.58").kotlinlangStyle()
     }
     format("markdown") {
-        target("**/*.md")
-        targetExclude("**/build/**", ".artifacts/**")
+        target(sources("**/*.md"))
         trimTrailingWhitespace()
         endWithNewline()
         if (npmLocation != null) {
