@@ -227,7 +227,8 @@ over as a QR code (BE-18).
 - **EN-12** (Core): The entry list MUST be searchable and filterable: by a part
   of the description, an amount range, the type, payers, beneficiaries and a
   date range, each optional and each range open at either end. It matches single
-  occurrences, not whole series. Filtering by category comes with EN-10.
+  occurrences, not whole series. Filtering by category comes with EN-10. Going
+  back from a filtered list MUST clear the filter rather than leave the list.
 - **EN-13** (Later): When a user pauses typing a new expense's or income's
   description, the app SHOULD suggest a built-in category for it, offline, from
   German and English descriptions alike. A suggestion MUST NOT replace a
@@ -366,6 +367,9 @@ over as a QR code (BE-18).
 - **RE-15** (Core): A user MUST be able to delete a single occurrence —
   suggested, confirmed, edited or automatic — in the same way they delete any
   other entry. The series MUST continue.
+- **RE-16** (Core): A group's recurring series MUST be listed in one place, each
+  with how it repeats and when it is next due or whether it is stopped, and each
+  MUST open from there.
 
 ### 4.9 Balances and Settlement
 

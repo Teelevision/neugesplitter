@@ -406,7 +406,7 @@ private fun Header(detail: SeriesDetail, locale: Locale) {
 
 /** Whether it runs, as a sentence with its dates (RE-7). */
 @Composable
-private fun status(detail: SeriesDetail, locale: Locale): String {
+internal fun status(detail: SeriesDetail, locale: Locale): String {
     val stop = detail.stop
     val starts = detail.starts
     return when {

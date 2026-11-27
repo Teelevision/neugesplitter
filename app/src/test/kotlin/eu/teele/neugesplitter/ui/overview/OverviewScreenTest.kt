@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
+import androidx.test.espresso.Espresso
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import eu.teele.neugesplitter.domain.entry.Entry
 import eu.teele.neugesplitter.domain.entry.Kind
@@ -91,6 +92,7 @@ class OverviewScreenTest {
     private var activities = 0
     private var balances = 0
     private var todos = 0
+    private var series = 0
 
     private fun eventId() = EventId.parse(id(0x100 + events++))
 
@@ -162,6 +164,7 @@ class OverviewScreenTest {
                     { balances++ },
                     { todos++ },
                     {},
+                    onSeries = { series++ },
                     listing = listing,
                 )
             }
@@ -316,6 +319,48 @@ class OverviewScreenTest {
         compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("To-dos").performClick()
         assertEquals(1, todos)
+    }
+
+    @Test
+    fun `the top bar's menu opens the list of series (RE-16)`() {
+        show()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Series").performClick()
+        assertEquals(1, series)
+    }
+
+    private fun filterTaxi() {
+        compose.onNodeWithContentDescription("Search and filter").performClick()
+        compose.onNodeWithText("Description contains").performTextInput("Taxi")
+        closeSheet()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Dinner").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun `going back from a filtered list clears the filter and stays (EN-12)`() {
+        show()
+        filterTaxi()
+        Espresso.pressBack()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Dinner").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("1 entry matches", substring = true).assertDoesNotExist()
+        assertEquals(0, back)
+    }
+
+    @Test
+    fun `the back arrow clears a filter before it leaves (EN-12)`() {
+        show()
+        filterTaxi()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Dinner").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(0, back)
+        compose.onNodeWithContentDescription("Back").performClick()
+        assertEquals(1, back)
     }
 
     @Test

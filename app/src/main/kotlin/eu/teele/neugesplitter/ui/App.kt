@@ -83,6 +83,8 @@ import eu.teele.neugesplitter.ui.overview.OverviewScreen
 import eu.teele.neugesplitter.ui.overview.OverviewViewModel
 import eu.teele.neugesplitter.ui.people.PeopleScreen
 import eu.teele.neugesplitter.ui.people.PeopleViewModel
+import eu.teele.neugesplitter.ui.series.SeriesListScreen
+import eu.teele.neugesplitter.ui.series.SeriesListViewModel
 import eu.teele.neugesplitter.ui.series.SeriesScreen
 import eu.teele.neugesplitter.ui.series.SeriesViewModel
 import eu.teele.neugesplitter.ui.settings.GroupSettingsScreen
@@ -218,6 +220,9 @@ data class HistoryStep(
 
 /** Ids are hex. */
 @Serializable data class RecurringSeries(val group: String, val series: String) : NavKey
+
+/** @property group the group's id, as hex. */
+@Serializable data class AllSeries(val group: String) : NavKey
 
 /** @property group the group's id, as hex. */
 @Serializable data class BackendSetup(val group: String) : NavKey
@@ -590,6 +595,7 @@ fun App(graph: AppGraph, notified: String? = null, onNotifiedTaken: () -> Unit =
                                     onSettings = { go(Destination.SETTINGS) },
                                     modifier = modifier,
                                     onTidy = { stack.add(TidyUp(key.group)) },
+                                    onSeries = { stack.add(AllSeries(key.group)) },
                                 )
                             Destination.STATISTICS ->
                                 StatisticsScreen(
@@ -862,6 +868,19 @@ fun App(graph: AppGraph, notified: String? = null, onNotifiedTaken: () -> Unit =
                         onChange = { stack.add(EntryEditor(key.group, series = key.series)) },
                         onOpen = { stack.add(EntryDetail(key.group, it.hex, fromSeries = true)) },
                         onStep = { stack.add(HistoryStep(key.group, it.hex, fromSeries = true)) },
+                    )
+                }
+                entry<AllSeries> { key ->
+                    SeriesListScreen(
+                        viewModel {
+                            SeriesListViewModel(
+                                graph.groups,
+                                GroupId.parse(key.group),
+                                graph::today,
+                            )
+                        },
+                        onBack = { pop() },
+                        onOpen = { stack.add(RecurringSeries(key.group, it.hex)) },
                     )
                 }
                 entry<EntryHistory> { key ->

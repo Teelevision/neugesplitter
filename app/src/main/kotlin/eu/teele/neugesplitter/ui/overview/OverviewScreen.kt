@@ -1,5 +1,6 @@
 package eu.teele.neugesplitter.ui.overview
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.annotation.DrawableRes
@@ -97,6 +98,7 @@ data class Listing(val title: String, val subtitle: String)
  * @param onBalances opens who owes whom.
  * @param onTodos opens the group's todo list (TD-1).
  * @param onTidy opens tidying up the group's history (TI-1).
+ * @param onSeries opens the list of the group's recurring series (RE-16).
  * @param onSettings opens the group's settings.
  * @param listing heads only the entries the view model is narrowed to, without the group's total,
  *   its sync or any action in the bar (BA-16).
@@ -119,6 +121,7 @@ fun OverviewScreen(
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onTidy: () -> Unit = {},
+    onSeries: () -> Unit = {},
     listing: Listing? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -148,6 +151,10 @@ fun OverviewScreen(
     DisposableEffect(viewModel) {
         onDispose { if (activity?.isChangingConfigurations != true) viewModel.undoGone() }
     }
+    // Back clears a filter before it leaves (EN-12); a listing's is what it lists.
+    val filtered = listing == null && state.filter.active
+    BackHandler(filtered) { viewModel.filter(EntryFilter()) }
+    val back = { if (filtered) viewModel.filter(EntryFilter()) else onBack() }
 
     Scaffold(
         modifier = modifier,
@@ -173,7 +180,7 @@ fun OverviewScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = back) {
                         Icon(
                             painterResource(R.drawable.ic_arrow_back),
                             stringResource(R.string.back),
@@ -194,6 +201,13 @@ fun OverviewScreen(
                                 onClick = {
                                     close()
                                     onTodos()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.series_list)) },
+                                onClick = {
+                                    close()
+                                    onSeries()
                                 },
                             )
                             DropdownMenuItem(

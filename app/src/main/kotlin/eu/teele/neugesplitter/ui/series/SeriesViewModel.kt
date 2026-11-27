@@ -189,23 +189,31 @@ class SeriesViewModel(
     private fun Group.detail(listed: List<ListedEntry>, events: List<Event>): SeriesDetail? {
         val found = series[this@SeriesViewModel.series]?.takeUnless { it.deleted } ?: return null
         val today = today()
-        val segment = found.upcoming(today.plusDays(1))?.let(found::segment) ?: found.current(today)
         val ids = found.occurrences(today).filterNot { it.pending }.map { it.entry.id }.toSet()
-        return SeriesDetail(
-            today = today,
-            series = found,
-            segment = segment,
-            payers = segment.template.payers.members.map { members[it]?.name ?: it.hex.take(8) },
-            scale = scale,
-            entries = listed.filter { it.id in ids },
-            history =
-                steps(history(events))
-                    .map { it.happening }
-                    .filter { it.happened.series == found.id }
-                    .asReversed(),
-            names = members.mapValues { it.value.name },
-            categories = categories,
-            categoryEmoji = segment.template.categoryId?.let(categories::get)?.emoji,
-        )
+        return detail(found, today)
+            .copy(
+                entries = listed.filter { it.id in ids },
+                history =
+                    steps(history(events))
+                        .map { it.happening }
+                        .filter { it.happened.series == found.id }
+                        .asReversed(),
+            )
     }
+}
+
+/** [found] as it stands [today], without its entries or its history. */
+internal fun Group.detail(found: Series, today: EntryDate): SeriesDetail {
+    val segment = found.upcoming(today.plusDays(1))?.let(found::segment) ?: found.current(today)
+    return SeriesDetail(
+        today = today,
+        series = found,
+        segment = segment,
+        payers = segment.template.payers.members.map { members[it]?.name ?: it.hex.take(8) },
+        scale = scale,
+        entries = emptyList(),
+        names = members.mapValues { it.value.name },
+        categories = categories,
+        categoryEmoji = segment.template.categoryId?.let(categories::get)?.emoji,
+    )
 }

@@ -263,6 +263,8 @@
     </plurals>
     <string name="suggestions_review">Review</string>
     <!-- Recurring series -->
+    <string name="series_list">Series</string>
+    <string name="series_list_empty">No recurring entries yet</string>
     <string name="series_open">Open its series</string>
     <string name="series_running">Running</string>
     <string name="series_starts">Starts on %1$s</string>

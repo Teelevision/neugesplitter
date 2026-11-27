@@ -27,10 +27,11 @@ action docked in the middle:
 | 3        | **Activity**   | history, pending suggestions, sync state           |
 | 4        | **Statistics** | the group's charts (BA-8)                          |
 
-The overview's overflow menu leads to the **to-dos**, **tidy up history** and
-the group's **settings**: the group, its backend, its members' defaults. Every
-one of the four destinations has an overflow menu that leads to the settings.
-To-dos and settings are shown under Overview in the bar, and back returns to it.
+The overview's overflow menu leads to the **to-dos**, **series**, **tidy up
+history** and the group's **settings**: the group, its backend, its members'
+defaults. Every one of the four destinations has an overflow menu that leads to
+the settings. To-dos and settings are shown under Overview in the bar, and back
+returns to it.
 
 Two deliberate notes on that bar. Material 3 says a navigation bar holds
 destinations and not actions; the centre FAB breaks that on purpose, because
@@ -62,6 +63,7 @@ screen or opened as a bottom sheet, and the bar is hidden while it is up.
 | Group settings      | destination | overview overflow                        |
 | To-dos              | destination | overview overflow, Activity              |
 | Tidy up history     | pushed      | overview overflow                        |
+| Series list         | pushed      | overview overflow                        |
 | Statistics          | destination | navigation bar                           |
 | Chart               | pushed      | a card on Statistics                     |
 | Chart entries       | pushed      | a category or total under a chart        |
@@ -235,7 +237,8 @@ behind "N more" until the user searches. The list narrows as they are chosen,
 occurrence by occurrence rather than by series; the header still shows the whole
 group. While a filter is set, a line under the header says how many entries
 match, opens the sheet again, and clears it. Nothing matching says so in place
-of the list.
+of the list. Back — the arrow or the system gesture — clears the filter before
+it leaves the group.
 
 ### People and balances
 
@@ -635,6 +638,15 @@ A file tapped is fetched if this device does not hold it, with a dialog that can
 be cancelled meanwhile. An image is shown in the app, over the whole screen,
 with **Open in another app**; any other file goes straight to another app, under
 the name it was attached with. A file that cannot be had says so in a toast.
+
+### Series list
+
+Pushed from the Overview's overflow menu: every series of the group, deleted
+ones left out (RE-16). Each row shows its category emoji, what it produces next,
+the amount, the rule read back and when it is next due — or, if it starts later,
+is paused or stopped, that instead, stopped for good in the error colour. Those
+due soonest come first, and those stopped for good last. A row opens the series.
+Without any, it says "No recurring entries yet".
 
 ### Recurring series
 
