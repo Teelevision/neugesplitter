@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performTouchInput
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import eu.teele.neugesplitter.domain.balance.Transfer
 import eu.teele.neugesplitter.domain.category.BuiltInCategory
+import eu.teele.neugesplitter.domain.category.Category
 import eu.teele.neugesplitter.domain.category.defaultCategories
 import eu.teele.neugesplitter.domain.entry.Entry
 import eu.teele.neugesplitter.domain.entry.Kind
@@ -41,6 +42,7 @@ import eu.teele.neugesplitter.domain.recurrence.Segment
 import eu.teele.neugesplitter.domain.recurrence.Stop
 import eu.teele.neugesplitter.domain.recurrence.Template
 import eu.teele.neugesplitter.domain.value.Amount
+import eu.teele.neugesplitter.domain.value.CategoryId
 import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.domain.value.EntryId
 import eu.teele.neugesplitter.domain.value.EventId
@@ -84,6 +86,7 @@ class EntryEditorScreenTest {
     private val dinner = EntryId.parse(id(10))
     private val rent = SeriesId.parse(id(20))
     private val september = EntryDate.parse("2026-09-01")
+    private val rides = Category(CategoryId.parse(id(30)), name = "Rides", emoji = "🚕")
 
     private val groups =
         GroupRepository(
@@ -112,11 +115,33 @@ class EntryEditorScreenTest {
         changing: SeriesId? = null,
         prefilled: Amount? = null,
         guess: (String) -> BuiltInCategory? = ::guess,
+        ridden: Boolean = false,
     ) {
         groups.create(
             Group.create(trip, "Trip", null, "⛺", null, listOf(anna, ben, clara), at, ::eventId),
             today,
         )
+        if (ridden) {
+            val taxi =
+                Entry(
+                    id = EntryId.parse(id(11)),
+                    kind = Kind.EXPENSE,
+                    description = "Taxi to the airport",
+                    date = yesterday,
+                    amount = cents(4000),
+                    payers = Side.Equal(listOf(anna.id)),
+                    beneficiaries = Side.Equal(listOf(anna.id, ben.id)),
+                    categoryId = rides.id,
+                )
+            groups.append(
+                trip,
+                listOf(
+                    Event.CategoryCreated(eventId(), anna.id, at, rides),
+                    Event.EntryCreated(eventId(), anna.id, at, taxi),
+                ),
+                today,
+            )
+        }
         if (existing) {
             val meal =
                 Entry(
@@ -343,6 +368,19 @@ class EntryEditorScreenTest {
         awaitText("suggested")
         compose.onNodeWithText("Description").performTextReplacement("Cake")
         awaitText("No category")
+    }
+
+    @Test
+    fun `a group's own filing of a description goes before the shipped model's (EN-14)`() {
+        show(ridden = true)
+        enterAmount("12")
+        compose.onNodeWithText("Description").performTextInput("Taxi home")
+        awaitText("suggested")
+        compose
+            .onNode(hasText("🚕 Rides") and hasText("· suggested", substring = true))
+            .assertExists()
+        save()
+        assertEquals(rides.id, stored().values.single { it.description == "Taxi home" }.categoryId)
     }
 
     @Test

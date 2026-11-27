@@ -234,6 +234,11 @@ over as a QR code (BE-18).
   German and English descriptions alike. A suggestion MUST NOT replace a
   category the user chose, and is only made when it is likely to be right. A
   transfer is always in the transfer category.
+- **EN-14** (Later): Suggestions SHOULD also learn, on the device, from the
+  categories any member gave the group's entries, its own categories included;
+  one entry filed under a category is enough. Where the group's entries suggest
+  a category, it goes before the built-in one. Nothing learned is kept or
+  synced.
 
 ### 4.5 History
 

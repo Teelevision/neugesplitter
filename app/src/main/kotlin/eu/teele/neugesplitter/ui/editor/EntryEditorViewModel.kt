@@ -6,6 +6,7 @@ import eu.teele.neugesplitter.domain.Malformed
 import eu.teele.neugesplitter.domain.balance.Transfer
 import eu.teele.neugesplitter.domain.category.BuiltInCategory
 import eu.teele.neugesplitter.domain.category.Category
+import eu.teele.neugesplitter.domain.category.LearnedCategories
 import eu.teele.neugesplitter.domain.entry.Entry
 import eu.teele.neugesplitter.domain.entry.Kind
 import eu.teele.neugesplitter.domain.entry.Scheme
@@ -212,8 +213,8 @@ data class EntryEditorState(
  * user says so (RE-6, RE-15). With [changing], it is that series itself, changed from a date on
  * without any occurrence (RE-6).
  *
- * A new entry's category is what its description suggests by [guess], until the user chooses one
- * (EN-13).
+ * A new entry's category is what its description suggests, by the group's own entries (EN-14) or
+ * else by [guess], until the user chooses one (EN-13).
  */
 class EntryEditorViewModel(
     private val repository: GroupRepository,
@@ -336,17 +337,21 @@ class EntryEditorViewModel(
 
     /**
      * Fills in the category the description suggests once the user pauses typing it, until they
-     * choose one themselves (EN-13). A transfer has a category of its own.
+     * choose one themselves (EN-13): the group's own entries first, then the shipped model (EN-14).
+     * A transfer has a category of its own.
      */
     @OptIn(FlowPreview::class)
-    private suspend fun guessing() =
+    private suspend fun guessing() {
+        val learned = LearnedCategories.of(loaded ?: return)
         mutable
             .map { it.description.trim() to it.kind }
             .distinctUntilChanged()
             .debounce(PAUSE)
             .collectLatest { (description, kind) ->
                 if (categoryChosen || kind == Kind.TRANSFER) return@collectLatest
-                val guessed = if (description.length < GUESSED_FROM) null else guess(description)
+                val short = description.length < GUESSED_FROM
+                val known = if (short) null else learned.guess(description)
+                val builtin = if (short || known != null) null else guess(description)
                 mutable.update { state ->
                     if (
                         categoryChosen ||
@@ -355,12 +360,15 @@ class EntryEditorViewModel(
                     )
                         return@update state
                     val category =
-                        guessed?.let { builtin ->
-                            state.categories.firstOrNull { it.builtin == builtin && !it.deleted }
+                        state.categories.firstOrNull {
+                            !it.deleted &&
+                                if (known != null) it.id == known
+                                else builtin != null && it.builtin == builtin
                         }
                     state.copy(categoryId = category?.id, categoryGuessed = category != null)
                 }
             }
+    }
 
     /**
      * The first date [series] can change its rule from, in front of an occurrence due on [before]

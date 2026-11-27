@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import eu.teele.neugesplitter.domain.category.BuiltInCategory
 import eu.teele.neugesplitter.domain.category.Category
+import eu.teele.neugesplitter.domain.category.LearnedCategories
 import eu.teele.neugesplitter.domain.entry.Entry
 import eu.teele.neugesplitter.domain.entry.IncomeWords
 import eu.teele.neugesplitter.domain.entry.Kind
@@ -123,7 +124,13 @@ internal fun incomes(
 /** How many single entries a set holds at most, few enough to check at a glance (TI-7). */
 private const val SET = 6
 
-/** The entries of [group] without a category, with what the model suggests for them (TI-3). */
+/** How many categories a batch suggests at most. */
+private const val SUGGESTED = 3
+
+/**
+ * The entries of [group] without a category, with what the group's own entries (EN-14) and then the
+ * shipped model suggest for them (TI-3).
+ */
 internal fun uncategorised(
     group: Group,
     dismissed: Set<EntryId>,
@@ -132,6 +139,7 @@ internal fun uncategorised(
 ): List<CategoryBatch> {
     fun available(category: BuiltInCategory?): CategoryId? =
         category?.id?.takeIf { group.categories[it]?.deleted == false }
+    val learned = LearnedCategories.of(group)
     val batches =
         group.entries.values
             .filter { it.categoryId == null && it.kind != Kind.TRANSFER && it.id !in dismissed }
@@ -142,8 +150,11 @@ internal fun uncategorised(
                 CategoryBatch(
                     key,
                     newest,
-                    rank(description).mapNotNull(::available),
-                    available(guess(description)),
+                    (learned.rank(description, SUGGESTED) +
+                            rank(description).mapNotNull(::available))
+                        .distinct()
+                        .take(SUGGESTED),
+                    learned.guess(description) ?: available(guess(description)),
                 )
             }
     val (single, several) = batches.partition { it.entries.size == 1 && it.suggested.isNotEmpty() }

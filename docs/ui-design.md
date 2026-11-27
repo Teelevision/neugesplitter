@@ -526,7 +526,9 @@ suggested" after the name. A suggestion follows the description, and goes again
 when nothing fits any more; it is saved like any other category. Once the user
 chooses a category, none included, nothing is suggested any more. A transfer
 takes the transfer category instead, and the suggestion comes back if the kind
-changes back. An entry being edited or duplicated keeps its category.
+changes back. An entry being edited or duplicated keeps its category. Where the
+group filed a like description before, that category, custom ones included, is
+suggested first (EN-14), here and on the tidy screen.
 
 With Repeats on, the entry is the first occurrence of a new series starting on
 its date; a suggested one is confirmed at once, since someone just entered it

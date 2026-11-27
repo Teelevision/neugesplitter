@@ -69,7 +69,7 @@ neugesplitter/
 │   ├── entry/        Entry, Kind, Side, Scheme, the split arithmetic
 │   ├── recurrence/   Series, Segment, Interval, occurrence expansion
 │   ├── balance/      balances and the settlement rounding of format-spec 7.1
-│   ├── category/     categories, and the model that suggests one (EN-13)
+│   ├── category/     categories, and the models that suggest one (EN-13, EN-14)
 │   ├── event/        the sealed event hierarchy of format-spec 4.2
 │   ├── history/      an entry's versions and a group's changes, as the log tells them
 │   └── replay/       applying events in order to produce group state

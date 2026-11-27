@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import eu.teele.neugesplitter.domain.category.BuiltInCategory
+import eu.teele.neugesplitter.domain.category.Category
 import eu.teele.neugesplitter.domain.entry.Entry
 import eu.teele.neugesplitter.domain.entry.Kind
 import eu.teele.neugesplitter.domain.entry.Side
@@ -21,6 +22,7 @@ import eu.teele.neugesplitter.domain.event.Event
 import eu.teele.neugesplitter.domain.group.Group
 import eu.teele.neugesplitter.domain.group.Member
 import eu.teele.neugesplitter.domain.value.Amount
+import eu.teele.neugesplitter.domain.value.CategoryId
 import eu.teele.neugesplitter.domain.value.EntryDate
 import eu.teele.neugesplitter.domain.value.EntryId
 import eu.teele.neugesplitter.domain.value.EventId
@@ -82,6 +84,7 @@ class TidyScreenTest {
     private fun show(
         shared: Boolean = false,
         more: List<Entry> = emptyList(),
+        categories: List<Category> = emptyList(),
         rank: (String) -> List<BuiltInCategory> = {
             listOf(BuiltInCategory.DINING_AND_CAFES, BuiltInCategory.GROCERIES)
         },
@@ -97,7 +100,12 @@ class TidyScreenTest {
                 expense(pizzas[0], "Pizza", "2026-09-02", anna),
                 expense(pizzas[1], "Pizza!", "2026-09-03", anna),
             ) + more
-        groups.append(trip, entries.map { Event.EntryCreated(eventId(), anna.id, at, it) }, today)
+        groups.append(
+            trip,
+            categories.map { Event.CategoryCreated(eventId(), anna.id, at, it) } +
+                entries.map { Event.EntryCreated(eventId(), anna.id, at, it) },
+            today,
+        )
         if (shared) {
             groups.backends.connect(
                 trip,
@@ -161,6 +169,21 @@ class TidyScreenTest {
         val dining = BuiltInCategory.DINING_AND_CAFES.id
         compose.waitUntil(5_000) { pizzas.all { entry(it).categoryId == dining } }
         assertNull(entry(october).categoryId)
+    }
+
+    @Test
+    fun `entries without a category take the one the group filed their like under (EN-14)`() {
+        val takeaway = Category(CategoryId.parse(id(50)), name = "Takeaway", emoji = "🥡")
+        val filed =
+            expense(EntryId.parse(id(41)), "Pizza Margherita", "2026-08-01", anna)
+                .copy(categoryId = takeaway.id)
+        show(more = listOf(filed), categories = listOf(takeaway))
+
+        compose.onNodeWithText("Categories (4)").performClick()
+        waitFor("🥡 Takeaway")
+        compose.onAllNodesWithText("Apply").onFirst().performClick()
+
+        compose.waitUntil(5_000) { pizzas.all { entry(it).categoryId == takeaway.id } }
     }
 
     private fun toggles(text: String) =

@@ -350,8 +350,18 @@ are described in [sync-design.md](sync-design.md).
   writes `app/src/main/assets/categories.bin`, about 9 MiB, which the app maps
   from the apk on first use. The vectors are CC BY-SA 3.0, so the model is too,
   credited in NOTICE and the app's settings; the app's code stays MIT.
-  Suggestions come from the shipped model only; learning from a group's own
-  entries may follow.
+- **How does a group teach its categories (EN-14)?** By a naive Bayes classifier
+  over the words, those with a letter, of the group's categorised entries,
+  whoever filed them, rebuilt from the log whenever the editor or the tidy
+  screen opens and never stored or synced, so nothing can go stale or leak. The
+  prior is uniform and the smoothing 0.01 rather than 1, so a single entry filed
+  as "Rides" outweighs fifty in "Groceries" for the word they share: the user
+  can change a wrong guess with one tap, a missed one costs more. It only speaks
+  when at least half of a description's words were seen before, so one common
+  word like "the" does not override the shipped model, and at 65 % confidence
+  like it; then it goes first, because a group's own filing knows its habits and
+  its custom categories, which the shipped model cannot. Transfers teach
+  nothing.
 - **What does an installation keep to reopen an encrypted group?** Its unlocked
   key and its passphrase, sealed with an AES key the Android keystore holds and
   never lets out, in a database file of its own that no backup takes, together
