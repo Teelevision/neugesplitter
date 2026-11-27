@@ -207,7 +207,7 @@ private fun Preview(chart: Chart, statistics: Statistics, me: MemberId?, onClick
                 },
                 onClick,
             ) {
-                Treemap(tiles(group, ranked, 6, colours.outline), it)
+                Treemap(tiles(group, ranked), it)
             }
         }
         Chart.MATRIX -> {

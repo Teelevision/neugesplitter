@@ -441,7 +441,7 @@ cards.
 | ------------------ | ------------------------------------- | ------------------------------------------------------- |
 | Balance            | the user's balance over the last year | chosen members' lines, as chips in their colours (BA-9) |
 | Net spending       | weekly bars over the last year        | split by category, a running total (BA-10)              |
-| Categories         | treemap of the top five and the rest  | every category as a bar, largest first (BA-11)          |
+| Categories         | treemap of every category             | every category as a bar, largest first (BA-11)          |
 | Who spends on what | the top four categories by share      | names, amounts, paid or share (BA-12)                   |
 | Average spending   | per day of the month over five years  | weekday, day or month; years; lowest to highest (BA-13) |
 | Income, expenses   | flow chart, four nodes a side         | six nodes a side, and every node listed (BA-14)         |

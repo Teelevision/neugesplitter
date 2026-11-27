@@ -143,21 +143,11 @@ internal fun spendingBars(
         )
     }
 
-/** The largest of [ranked] as tiles, no more than [limit] with the rest together in the last. */
-internal fun tiles(
-    group: Group,
-    ranked: List<Pair<CategoryId?, Amount>>,
-    limit: Int,
-    grey: Color,
-): List<Tile> {
-    val shown = if (ranked.size > limit) ranked.take(limit - 1) else ranked
-    val tiles =
-        shown.mapIndexed { i, (category, amount) ->
-            Tile(group.emoji(category), amount.toDouble(), seriesColour(i))
-        }
-    val others = ranked.drop(shown.size).sumOf { it.second.toDouble() }
-    return if (others > 0) tiles + Tile(REST, others, grey) else tiles
-}
+/** Every category of [ranked] as a tile. */
+internal fun tiles(group: Group, ranked: List<Pair<CategoryId?, Amount>>): List<Tile> =
+    ranked.mapIndexed { i, (category, amount) ->
+        Tile(group.emoji(category), amount.toDouble(), seriesColour(i))
+    }
 
 /** Both sides of a flow chart, income first, with a category in the same colour on both. */
 internal fun flowNodes(
